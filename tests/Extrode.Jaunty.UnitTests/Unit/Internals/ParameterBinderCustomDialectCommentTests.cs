@@ -8,6 +8,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Extrode.Jaunty.Tests.Unit.Internals;
 
+[Collection(ConfigurationGenerationCollection.Name)]
 public class ParameterBinderCustomDialectCommentTests
 {
     public class ForwardingProxy : DispatchProxy

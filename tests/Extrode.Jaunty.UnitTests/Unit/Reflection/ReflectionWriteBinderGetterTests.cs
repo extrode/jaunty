@@ -22,6 +22,7 @@ namespace Extrode.Jaunty.Tests.Unit.Reflection;
 /// as <c>EnableStreamingWiringTests</c>.
 /// </para>
 /// </summary>
+[Collection(ConfigurationGenerationCollection.Name)]
 public class ReflectionWriteBinderGetterTests
 {
     private sealed class Widget

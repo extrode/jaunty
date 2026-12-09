@@ -31,6 +31,7 @@ namespace Extrode.Jaunty.Tests.Unit.Internals;
 /// <see cref="SchemaCacheBoundsTests"/> does: boundedness is a property of the storage, with nothing
 /// observable to assert on instead.
 /// </remarks>
+[Collection(ProcessWideCacheCountCollection.Name)]
 public class MultiRowInsertCacheBoundsTests
 {
     private const int Cap = BoundedCacheLimits.SchemaCacheMaxEntries;
