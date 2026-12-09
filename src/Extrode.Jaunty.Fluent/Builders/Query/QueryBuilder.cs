@@ -2325,11 +2325,14 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
     }
 
     private int ExecuteNonQuery(string sql, CommandOptions options = default)
-        => CommandObservation.Execute(
-            sql, _parameters.ToParameterObject(), _connection, System.Data.CommandType.Text,
-            () => ExecuteNonQueryDirect(sql, options));
+    {
+        object describedParameters = _parameters.ToParameterObject();
+        return CommandObservation.Execute(
+            sql, describedParameters, _connection, System.Data.CommandType.Text,
+            () => ExecuteNonQueryDirect(sql, options, describedParameters));
+    }
 
-    private int ExecuteNonQueryDirect(string sql, CommandOptions options)
+    private int ExecuteNonQueryDirect(string sql, CommandOptions options, object describedParameters)
     {
         var wasClosed = _connection.State == System.Data.ConnectionState.Closed;
         try
@@ -2357,7 +2360,7 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
 
             _parameters.BindTo(command);
 
-            CommandObservation.Log(sql, _parameters.ToParameterObject());
+            CommandObservation.Log(sql, describedParameters);
 
             return command.ExecuteNonQuery();
         }
@@ -2369,11 +2372,14 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
     }
 
     private async Task<int> ExecuteNonQueryAsync(string sql, CommandOptions options, CancellationToken cancellationToken)
-        => await CommandObservation.ExecuteAsync(
-            sql, _parameters.ToParameterObject(), _connection, System.Data.CommandType.Text,
-            () => ExecuteNonQueryDirectAsync(sql, options, cancellationToken), cancellationToken).ConfigureAwait(false);
+    {
+        object describedParameters = _parameters.ToParameterObject();
+        return await CommandObservation.ExecuteAsync(
+            sql, describedParameters, _connection, System.Data.CommandType.Text,
+            () => ExecuteNonQueryDirectAsync(sql, options, describedParameters, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
 
-    private async ValueTask<int> ExecuteNonQueryDirectAsync(string sql, CommandOptions options, CancellationToken cancellationToken)
+    private async ValueTask<int> ExecuteNonQueryDirectAsync(string sql, CommandOptions options, object describedParameters, CancellationToken cancellationToken)
     {
         if (_connection is not System.Data.Common.DbConnection dbConnection)
             throw new InvalidOperationException("Async operations require a DbConnection.");
@@ -2400,7 +2406,7 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
 
             _parameters.BindTo(command);
 
-            CommandObservation.Log(sql, _parameters.ToParameterObject());
+            CommandObservation.Log(sql, describedParameters);
 
             return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }

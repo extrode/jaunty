@@ -312,8 +312,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
         string sql = BuildSelectSql(allColumns);
         if (limit.HasValue) sql = _dialect.GetPagingSql(sql, 0, limit.Value);
 
+        object describedParameters = DescribeParameters();
         return await CommandObservation.ExecuteAsync(
-            sql, DescribeParameters(), _connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
+            sql, describedParameters, _connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
 
         async ValueTask<List<(TFrom From, TJoin Joined)>> Body()
         {
@@ -331,7 +332,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             command.CommandText = sql;
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = dbConn.State == ConnectionState.Closed;
             if (wasClosed)
@@ -378,8 +379,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
         if (limit.HasValue)
             sql = _dialect.GetPagingSql(sql, 0, limit.Value);
 
+        object describedParameters = DescribeParameters();
         return await CommandObservation.ExecuteAsync(
-            sql, DescribeParameters(), _connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
+            sql, describedParameters, _connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
 
         async ValueTask<List<T>> Body()
         {
@@ -397,7 +399,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             command.CommandText = sql;
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = dbConn.State == ConnectionState.Closed;
             if (wasClosed)
@@ -442,8 +444,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
         if (limit.HasValue)
             sql = _dialect.GetPagingSql(sql, 0, limit.Value);
 
+        object describedParameters = DescribeParameters();
         return await CommandObservation.ExecuteAsync(
-            sql, DescribeParameters(), _connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
+            sql, describedParameters, _connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
 
         async ValueTask<List<T>> Body()
         {
@@ -461,7 +464,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             command.CommandText = sql;
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = dbConn.State == ConnectionState.Closed;
             if (wasClosed)

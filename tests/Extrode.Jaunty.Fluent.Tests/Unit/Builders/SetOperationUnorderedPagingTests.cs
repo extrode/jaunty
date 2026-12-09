@@ -32,7 +32,7 @@ public class SetOperationUnorderedPagingTests : IClassFixture<FluentDatabaseFixt
     {
         string sql = SqlServerUnion().Take(1).ToSql();
 
-        Assert.Matches(@"^SELECT \* FROM \(SELECT .+ UNION SELECT .+\) \[jaunty_set\] ORDER BY \(SELECT NULL\) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY$", sql);
+        Assert.Matches(@"^SELECT \* FROM \(SELECT .+ UNION SELECT .+\) jaunty_set ORDER BY \(SELECT NULL\) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY$", sql);
     }
 
     [Fact]
@@ -42,7 +42,19 @@ public class SetOperationUnorderedPagingTests : IClassFixture<FluentDatabaseFixt
 
         Assert.DoesNotContain("jaunty_set", sql);
         Assert.DoesNotContain("(SELECT NULL)", sql);
-        Assert.EndsWith("ORDER BY [product_name] OFFSET 1 ROWS FETCH NEXT 1 ROWS ONLY", sql);
+        Assert.EndsWith("ORDER BY product_name OFFSET 1 ROWS FETCH NEXT 1 ROWS ONLY", sql);
+    }
+
+    [Fact]
+    public void UnorderedPaging_OnSQLite_KeepsTheFlatStatement()
+    {
+        string sql = _fixture.Connection.From<Product>().Where(p => p.CategoryId == 1)
+            .Union(_fixture.Connection.From<Product>().Where(p => p.CategoryId == 2))
+            .Take(1)
+            .ToSql();
+
+        Assert.DoesNotContain("jaunty_set", sql);
+        Assert.DoesNotContain("SELECT * FROM (", sql);
     }
 
     [Fact]

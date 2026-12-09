@@ -359,4 +359,173 @@ public class FluentObservabilityTests : IClassFixture<FluentDatabaseFixture>, ID
 
         AssertInterceptorAndLoggerSawTheSameParameters();
     }
+
+    private IJoinedQuery<Product, Category> TwoTable() =>
+        Connection.From<Product>()
+            .InnerJoin<Category>()
+            .On(p => p.CategoryId, c => c.CategoryId)
+            .Where((p, c) => p.ProductId > 0);
+
+    [Fact]
+    public void JoinedSelectBothDescribesItsParametersOnce()
+    {
+        _ = TwoTable().SelectBoth();
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task JoinedSelectBothAsyncDescribesItsParametersOnce()
+    {
+        _ = await TwoTable().SelectBothAsync(TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void JoinedMapperSelectDescribesItsParametersOnce()
+    {
+        _ = TwoTable().Select(r => r.GetInt32(0));
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task JoinedMapperSelectAsyncDescribesItsParametersOnce()
+    {
+        _ = await TwoTable().SelectAsync(r => r.GetInt32(0), TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void JoinedSelectPartialDescribesItsParametersOnce()
+    {
+        _ = TwoTable().SelectPartial("p.product_id, c.category_name");
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task JoinedSelectPartialAsyncDescribesItsParametersOnce()
+    {
+        _ = await TwoTable().SelectPartialAsync("p.product_id, c.category_name", TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void GroupedSelectDescribesItsParametersOnce()
+    {
+        _ = Connection.From<Product>()
+            .Where(p => p.ProductId > 0)
+            .GroupBy(p => p.CategoryId)
+            .Select(g => new { CategoryId = g.Key, Count = g.Count() });
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task GroupedSelectAsyncDescribesItsParametersOnce()
+    {
+        _ = await Connection.From<Product>()
+            .Where(p => p.ProductId > 0)
+            .GroupBy(p => p.CategoryId)
+            .SelectAsync(g => new { CategoryId = g.Key, Count = g.Count() }, TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void GroupedJoinSelectDescribesItsParametersOnce()
+    {
+        _ = TwoTable()
+            .GroupBy((p, c) => p.CategoryId)
+            .Select(g => new { CategoryId = g.Key, Count = g.Count() });
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task GroupedJoinSelectAsyncDescribesItsParametersOnce()
+    {
+        _ = await TwoTable()
+            .GroupBy((p, c) => p.CategoryId)
+            .SelectAsync(g => new { CategoryId = g.Key, Count = g.Count() }, TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void GroupedThreeTableJoinSelectDescribesItsParametersOnce()
+    {
+        _ = Connection.From<Product>()
+            .InnerJoin<Category>().On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>().On(p => p.SupplierId, s => s.SupplierId)
+            .Where((p, c, s) => p.ProductId > 0)
+            .GroupBy((p, c, s) => p.CategoryId)
+            .Select(g => new { CategoryId = g.Key, Count = g.Count() });
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task GroupedThreeTableJoinSelectAsyncDescribesItsParametersOnce()
+    {
+        _ = await Connection.From<Product>()
+            .InnerJoin<Category>().On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>().On(p => p.SupplierId, s => s.SupplierId)
+            .Where((p, c, s) => p.ProductId > 0)
+            .GroupBy((p, c, s) => p.CategoryId)
+            .SelectAsync(g => new { CategoryId = g.Key, Count = g.Count() }, TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void GroupedFourTableJoinSelectDescribesItsParametersOnce()
+    {
+        _ = Connection.From<Product>()
+            .InnerJoin<Category>().On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>().On(p => p.SupplierId, s => s.SupplierId)
+            .LeftJoin<Product, Category, Supplier, Order>().On("orders.order_id > 0")
+            .Where((p, c, s, o) => p.ProductId > 0)
+            .GroupBy((p, c, s, o) => p.CategoryId)
+            .Select(g => new { CategoryId = g.Key, Count = g.Count() });
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task GroupedFourTableJoinSelectAsyncDescribesItsParametersOnce()
+    {
+        _ = await Connection.From<Product>()
+            .InnerJoin<Category>().On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>().On(p => p.SupplierId, s => s.SupplierId)
+            .LeftJoin<Product, Category, Supplier, Order>().On("orders.order_id > 0")
+            .Where((p, c, s, o) => p.ProductId > 0)
+            .GroupBy((p, c, s, o) => p.CategoryId)
+            .SelectAsync(g => new { CategoryId = g.Key, Count = g.Count() }, TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void DeleteDescribesItsParametersOnce()
+    {
+        _ = Connection.From<Product>().Where(p => p.ProductName == "observability-no-such-row").Delete();
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task UpdateAsyncDescribesItsParametersOnce()
+    {
+        _ = await Connection.From<Product>()
+            .Set(p => p.ProductName, "observability-renamed")
+            .Where(p => p.ProductName == "observability-no-such-row")
+            .UpdateAsync(TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
 }

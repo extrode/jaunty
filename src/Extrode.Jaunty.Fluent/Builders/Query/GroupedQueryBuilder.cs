@@ -174,9 +174,12 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
         TResult>(string sql, string[] aliases, CommandOptions options)
-        => CommandObservation.Execute(
-            sql, _parameters.ToParameterObject(), _connection, FluentCommandOptions.Describe(options),
-            () => ExecuteQueryDirect<TResult>(sql, aliases, options));
+    {
+        object describedParameters = _parameters.ToParameterObject();
+        return CommandObservation.Execute(
+            sql, describedParameters, _connection, FluentCommandOptions.Describe(options),
+            () => ExecuteQueryDirect<TResult>(sql, aliases, options, describedParameters));
+    }
 
     private List<TResult> ExecuteQueryDirect<
 #if NET5_0_OR_GREATER
@@ -184,7 +187,7 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
             DynamicallyAccessedMemberTypes.PublicProperties
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
-        TResult>(string sql, string[] aliases, CommandOptions options)
+        TResult>(string sql, string[] aliases, CommandOptions options, object describedParameters)
     {
         GroupedJoinedResultMapper.ResultMapperPlan plan = GroupedJoinedResultMapper.ResultMapperPlan.Resolve<TResult>(aliases);
 
@@ -195,7 +198,7 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
         FluentCommandOptions.Apply(command, _connection, options);
         BindParameters(command);
 
-        CommandObservation.Log(sql, _parameters.ToParameterObject());
+        CommandObservation.Log(sql, describedParameters);
 
         var wasClosed = _connection.State == ConnectionState.Closed;
         if (wasClosed) _connection.Open();
@@ -224,9 +227,12 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
         TResult>(string sql, string[] aliases, CommandOptions options, CancellationToken cancellationToken)
-        => await CommandObservation.ExecuteAsync(
-            sql, _parameters.ToParameterObject(), _connection, FluentCommandOptions.Describe(options),
-            () => ExecuteQueryDirectAsync<TResult>(sql, aliases, options, cancellationToken), cancellationToken).ConfigureAwait(false);
+    {
+        object describedParameters = _parameters.ToParameterObject();
+        return await CommandObservation.ExecuteAsync(
+            sql, describedParameters, _connection, FluentCommandOptions.Describe(options),
+            () => ExecuteQueryDirectAsync<TResult>(sql, aliases, options, describedParameters, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
 
     private async ValueTask<List<TResult>> ExecuteQueryDirectAsync<
 #if NET5_0_OR_GREATER
@@ -234,7 +240,7 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
             DynamicallyAccessedMemberTypes.PublicProperties
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
-        TResult>(string sql, string[] aliases, CommandOptions options, CancellationToken cancellationToken)
+        TResult>(string sql, string[] aliases, CommandOptions options, object describedParameters, CancellationToken cancellationToken)
     {
         if (_connection is not DbConnection dbConn)
             throw new InvalidOperationException("Async operations require a DbConnection.");
@@ -253,7 +259,7 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
         FluentCommandOptions.Apply(command, dbConn, options);
         BindParameters(command);
 
-        CommandObservation.Log(sql, _parameters.ToParameterObject());
+        CommandObservation.Log(sql, describedParameters);
 
         bool wasClosed = _connection.State == ConnectionState.Closed;
         if (wasClosed) await dbConn.OpenAsync(cancellationToken).ConfigureAwait(false);

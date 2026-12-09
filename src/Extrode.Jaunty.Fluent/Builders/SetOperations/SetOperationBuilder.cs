@@ -453,7 +453,8 @@ internal sealed class SetOperationBuilder<T> : ISetOperationClause<T>, ISetOpera
     private string ToSqlTaking(int take)
     {
         int? original = _take;
-        _take = take;
+        // A smaller caller-set Take still bounds the terminal: Take(0) reads nothing.
+        _take = original.HasValue ? Math.Min(original.Value, take) : take;
 
         try
         {
@@ -666,9 +667,9 @@ internal sealed class SetOperationBuilder<T> : ISetOperationClause<T>, ISetOpera
         {
             // Unordered paging makes SQL Server's GetPagingSql append ORDER BY (SELECT NULL), which
             // a UNION/INTERSECT/EXCEPT statement rejects (Msg 104: ORDER BY items must appear in the
-            // select list). Paging a derived table of the compound keeps the statement valid there
-            // and means the same rows on every other dialect.
-            var baseSql = _orderByColumns.Count > 0
+            // select list). Paging a derived table of the compound keeps the statement valid there.
+            // LIMIT/OFFSET needs no ORDER BY, so the other dialects keep the flat statement.
+            var baseSql = _orderByColumns.Count > 0 || SqlDialectFactory.Unwrap(_dialect) is not SqlServerDialect
                 ? sb.ToString()
                 : $"SELECT * FROM ({sb}) {_dialect.EscapeTableName(null, "jaunty_set")}";
             return _dialect.GetPagingSql(baseSql, _skip ?? 0, _take ?? int.MaxValue);
