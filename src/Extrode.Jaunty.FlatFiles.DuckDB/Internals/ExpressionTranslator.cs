@@ -306,8 +306,17 @@ internal static class ExpressionTranslator
 
         var sb = new StringBuilder();
         var first = true;
+        var matchesNull = false;
         foreach (var item in collection)
         {
+            // AUD-R41 F12: `"col" IN (..., NULL)` never matches a null column, but C#'s
+            // Contains does, so a null element becomes an IS NULL arm instead of a parameter.
+            if (item is null)
+            {
+                matchesNull = true;
+                continue;
+            }
+
             if (first)
             {
                 sb.Append(caseInsensitive
@@ -325,15 +334,17 @@ internal static class ExpressionTranslator
             sb.Append(caseInsensitive ? $"lower(${paramIndex})" : $"${paramIndex}");
         }
 
+        string isNull = $"\"{EscapeColumnName(columnName)}\" IS NULL";
+
         if (first)
         {
             // Empty collection: no value can ever match, so the clause must always be false
             // rather than emitting the invalid SQL `"col" IN ()`.
-            return "1 = 0";
+            return matchesNull ? isNull : "1 = 0";
         }
 
         sb.Append(')');
-        return sb.ToString();
+        return matchesNull ? $"({sb} OR {isNull})" : sb.ToString();
     }
 
     /// <summary>
@@ -551,25 +562,6 @@ internal static class ExpressionTranslator
     }
 
     /// <summary>
-    /// Reads the operand's value directly where that is possible, so the compile fallback above
-    /// only fires for genuinely computed operands - AUD-R25.
-    /// </summary>
-    /// <remarks>
-    /// A closure-captured local (<c>x =&gt; x.Age &gt; minAge</c>) is not a
-    /// <see cref="ConstantExpression"/>: the compiler lifts it onto a generated closure class, so
-    /// it arrives as a <see cref="MemberExpression"/> - a field read - over a constant holding the
-    /// closure instance, and used to miss the fast path entirely. Each such value then cost a full
-    /// expression compile: a <c>DynamicMethod</c> emit of tens to hundreds of microseconds plus
-    /// code heap that is never reclaimed, where reading the field is a handful of nanoseconds. A
-    /// predicate capturing five values paid it five times, per Delete/Update call.
-    ///
-    /// <para>
-    /// Extrode.Jaunty.Fluent's <c>ExpressionEvaluator</c> carries the same logic for the seven copies that
-    /// lived in that assembly. This one is duplicated rather than shared because the two assemblies
-    /// are independent - Extrode.Jaunty.FlatFiles.DuckDB does not reference Extrode.Jaunty.Fluent.
-    /// </para>
-    /// </remarks>
-    /// <summary>
     /// Finds a parameter the operand does not declare itself, which can only be the predicate's
     /// entity parameter. A nested lambda's own parameters (<c>list.Any(v =&gt; v &gt; 1)</c>) are
     /// bound inside the operand and do not count.
@@ -600,6 +592,25 @@ internal static class ExpressionTranslator
         }
     }
 
+    /// <summary>
+    /// Reads the operand's value directly where that is possible, so the compile fallback above
+    /// only fires for genuinely computed operands - AUD-R25.
+    /// </summary>
+    /// <remarks>
+    /// A closure-captured local (<c>x =&gt; x.Age &gt; minAge</c>) is not a
+    /// <see cref="ConstantExpression"/>: the compiler lifts it onto a generated closure class, so
+    /// it arrives as a <see cref="MemberExpression"/> - a field read - over a constant holding the
+    /// closure instance, and used to miss the fast path entirely. Each such value then cost a full
+    /// expression compile: a <c>DynamicMethod</c> emit of tens to hundreds of microseconds plus
+    /// code heap that is never reclaimed, where reading the field is a handful of nanoseconds. A
+    /// predicate capturing five values paid it five times, per Delete/Update call.
+    ///
+    /// <para>
+    /// Extrode.Jaunty.Fluent's <c>ExpressionEvaluator</c> carries the same logic for the seven copies that
+    /// lived in that assembly. This one is duplicated rather than shared because the two assemblies
+    /// are independent - Extrode.Jaunty.FlatFiles.DuckDB does not reference Extrode.Jaunty.Fluent.
+    /// </para>
+    /// </remarks>
     private static bool TryEvaluateWithoutCompiling(Expression expression, out object? value)
     {
         value = null;

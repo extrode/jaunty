@@ -381,10 +381,9 @@ internal static class ReaderValueConverter
         "in any format the invariant culture recognises.";
 
     /// <summary>
-    /// AUD-R35-252: turns the exception <see cref="Convert.ChangeType(object, Type, IFormatProvider)"/>
-    /// threw into the sentence that names what actually went wrong. Only
-    /// <see cref="InvalidCastException"/> is a genuine type mismatch; the other two say the types
-    /// are compatible and this particular value is not, which is a different thing to go and fix.
+    /// Narrows a <see cref="BigInteger"/> to the numeric <paramref name="target"/> with an explicit
+    /// (checked) cast, which throws <see cref="OverflowException"/> when the value does not fit;
+    /// a non-numeric target gets the invariant-culture string.
     /// </summary>
     private static object ConvertBigInteger(BigInteger big, TypeCode target) => target switch
     {
@@ -402,6 +401,12 @@ internal static class ReaderValueConverter
         _ => big.ToString(CultureInfo.InvariantCulture)
     };
 
+    /// <summary>
+    /// AUD-R35-252: turns the exception <see cref="Convert.ChangeType(object, Type, IFormatProvider)"/>
+    /// threw into the sentence that names what actually went wrong. Only
+    /// <see cref="InvalidCastException"/> is a genuine type mismatch; the other two say the types
+    /// are compatible and this particular value is not, which is a different thing to go and fix.
+    /// </summary>
     private static string? Describe(Exception ex, object value, Type targetType) => ex switch
     {
         OverflowException =>

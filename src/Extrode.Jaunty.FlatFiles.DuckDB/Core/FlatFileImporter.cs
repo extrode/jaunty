@@ -82,6 +82,10 @@ public static class FlatFileImporter
     /// </summary>
     private static async ValueTask<DuckDb> OpenAsync(FlatFileOptions options, CancellationToken cancellationToken)
     {
+        // AUD-R41 F11: the constructor runs this check on the emptied list below, and
+        // RegisterSourceAsync accepts a same-entity duplicate, so it is run here on the real one.
+        options.EnsureSourceTableNamesAreUnique();
+
         IFileSource[] sources = [.. options.Sources];
         options.Sources.Clear();
 

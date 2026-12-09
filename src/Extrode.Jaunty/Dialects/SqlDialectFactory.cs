@@ -15,6 +15,10 @@ public static class SqlDialectFactory
     private static readonly ConcurrentDictionary<Type, ISqlDialect> _dialectCache = new();
     private static readonly ConcurrentDictionary<string, ISqlDialect> _customDialects = new();
 
+    // AUD-R41 F08: bumped before every invalidation of _dialectCache, so a resolution that started
+    // before an invalidation can tell its result may be stale - see CacheResolution.
+    private static int _resolutionGeneration;
+
     /// <summary>
     /// Gets the SQL dialect for the specified database connection.
     /// </summary>
@@ -70,9 +74,10 @@ public static class SqlDialectFactory
         if (_dialectCache.TryGetValue(connectionType, out ISqlDialect? cached))
             return cached;
 
+        int generation = ResolutionGeneration;
         if (TryResolveByTypeName(connectionType.Name, out ISqlDialect? resolved))
         {
-            _dialectCache.TryAdd(connectionType, resolved!);
+            CacheResolution(connectionType, resolved!, generation);
             return resolved!;
         }
 
@@ -92,6 +97,30 @@ public static class SqlDialectFactory
             $"Register a dialect for it with SqlDialectFactory.RegisterDialect(\"{connectionType.Name}\", dialect).");
     }
 
+    /// <summary>The current resolution generation; read it before resolving a dialect.</summary>
+    internal static int ResolutionGeneration => Volatile.Read(ref _resolutionGeneration);
+
+    /// <summary>
+    /// Caches <paramref name="resolved"/> for <paramref name="connectionType"/> unless the resolved
+    /// cache was invalidated after <paramref name="generation"/> was read.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R41 F08. Resolution reads state (the <c>UseNativeBulkCopy()</c> flag, the custom
+    /// registrations) before the result is cached. An <c>Enable()</c> or registration landing in
+    /// between cleared the cache before the stale result was added to it, so the stale dialect then
+    /// stayed cached for the life of the process. Every invalidation bumps the generation before it
+    /// clears, so either the clear removes the entry or the check below sees the bump and does.
+    /// </remarks>
+    internal static void CacheResolution(Type connectionType, ISqlDialect resolved, int generation)
+    {
+        _dialectCache.TryAdd(connectionType, resolved);
+
+        if (ResolutionGeneration != generation)
+            _dialectCache.TryRemove(connectionType, out _);
+    }
+
+    private static void BumpResolutionGeneration() => Interlocked.Increment(ref _resolutionGeneration);
+
     /// <summary>
     /// Registers a custom SQL dialect for a specific connection type name.
     /// Custom registrations take priority over built-in dialect resolution.
@@ -104,7 +133,14 @@ public static class SqlDialectFactory
         // NullReferenceException at an unrelated GetDialect call site.
         if (dialect is null) throw new ArgumentNullException(nameof(dialect));
 
+        // AUD-R41 F10: re-registering the instance already registered changes nothing, so it must
+        // not cost every connection type its derived caches. DuckDb registers its singleton dialect
+        // on every construction, which made each FlatFile.Open a process-wide cache flush.
+        if (_customDialects.TryGetValue(connectionTypeName, out ISqlDialect? existing) && ReferenceEquals(existing, dialect))
+            return;
+
         _customDialects[connectionTypeName] = dialect;
+        BumpResolutionGeneration();
 
         // Invalidate any already-cached resolution for a connection type with this name so a
         // type resolved (and cached) via GetDialect before this registration doesn't keep
@@ -161,6 +197,7 @@ public static class SqlDialectFactory
     /// </remarks>
     internal static void InvalidateResolvedDialects()
     {
+        BumpResolutionGeneration();
         _dialectCache.Clear();
         InvalidateDialectDerivedCaches();
     }
@@ -185,6 +222,7 @@ public static class SqlDialectFactory
     internal static void ResetRegistrations()
     {
         _customDialects.Clear();
+        BumpResolutionGeneration();
         _dialectCache.Clear();
         InvalidateDialectDerivedCaches();
     }
@@ -201,6 +239,7 @@ public static class SqlDialectFactory
 
         var typeName = typeof(TConnection).Name;
         _customDialects[typeName] = dialect;
+        BumpResolutionGeneration();
         InvalidateDialectDerivedCaches();
 
         // AUD-R26: this wrote the raw dialect straight into the resolution cache, skipping the
@@ -346,6 +385,30 @@ public static class SqlDialectFactory
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Returns <paramref name="connection"/>, or the connection a decorator chain around it wraps,
+    /// whichever is first an instance of <paramref name="providerConnectionType"/>; null when none is.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R41 (F04/F05). <see cref="GetDialect"/> looks through decorators, so a profiled
+    /// <c>SqlConnection</c> resolves to the bulk-copy-enhanced dialect, and the native bulk-copy
+    /// providers then need the same look-through to reach the provider connection they call into.
+    /// </remarks>
+    internal static IDbConnection? FindProviderConnection(IDbConnection connection, Type providerConnectionType)
+    {
+        IDbConnection current = connection;
+        for (int depth = 0; ; depth++)
+        {
+            if (providerConnectionType.IsInstanceOfType(current))
+                return current;
+
+            if (depth >= MaxDecoratorDepth || !TryGetInnerConnection(current, out IDbConnection? inner))
+                return null;
+
+            current = inner!;
+        }
     }
 
     private static readonly ConcurrentDictionary<Type, Func<IDbConnection, IDbConnection?>?> _innerConnectionAccessors = new();

@@ -95,7 +95,9 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         if (NpgsqlConnectionType == null || NpgsqlBinaryImporterType == null)
             throw new InvalidOperationException("NpgsqlBinaryImporter is not available. Ensure Npgsql is installed.");
 
-        if (!NpgsqlConnectionType.IsInstanceOfType(connection))
+        // AUD-R41 F05: a decorated NpgsqlConnection (MiniProfiler and the like) resolves to this
+        // provider through the dialect factory's look-through, so the copy looks through it too.
+        if (global::Extrode.Jaunty.Dialects.SqlDialectFactory.FindProviderConnection(connection, NpgsqlConnectionType) is not { } npgsqlConnection)
             throw new ArgumentException("Connection must be an NpgsqlConnection.", nameof(connection));
 
         // AUD-R35-218: BeginBinaryImportMethod belongs in this guard with the other four. It used
@@ -105,7 +107,7 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         if (BeginBinaryImportMethod == null || StartRowMethod == null || WriteGenericMethod == null || CompleteMethod == null || WriteNullMethod == null)
             throw new InvalidOperationException("NpgsqlBinaryImporter members could not be resolved via reflection.");
 
-        ValidateTransaction(connection, options.Transaction);
+        ValidateTransaction(connection, npgsqlConnection, options.Transaction);
 
         MethodInfo writeGenericMethod = WriteGenericMethod;
 
@@ -131,7 +133,7 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         var copyCommand = BuildCopyCommand(schemaName, tableName, data);
 
         // Begin binary import — must be called on the actual NpgsqlConnection
-        var importer = BeginBinaryImportMethod.Invoke(connection, new object[] { copyCommand });
+        var importer = BeginBinaryImportMethod.Invoke(npgsqlConnection, new object[] { copyCommand });
 
         if (importer == null)
             throw new InvalidOperationException("Failed to begin binary import.");
@@ -196,7 +198,8 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         if (NpgsqlConnectionType == null || NpgsqlBinaryImporterType == null)
             throw new InvalidOperationException("NpgsqlBinaryImporter is not available. Ensure Npgsql is installed.");
 
-        if (!NpgsqlConnectionType.IsInstanceOfType(connection))
+        // AUD-R41 F05: see CopyToServerCore.
+        if (global::Extrode.Jaunty.Dialects.SqlDialectFactory.FindProviderConnection(connection, NpgsqlConnectionType) is not { } npgsqlConnection)
             throw new ArgumentException("Connection must be an NpgsqlConnection.", nameof(connection));
 
         // If native async methods are not available, fall back to sync
@@ -211,7 +214,7 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         if (CompleteAsyncMethod == null && CompleteMethod == null)
             throw new InvalidOperationException("NpgsqlBinaryImporter.Complete/CompleteAsync could not be resolved via reflection.");
 
-        ValidateTransaction(connection, options.Transaction);
+        ValidateTransaction(connection, npgsqlConnection, options.Transaction);
 
         // NpgsqlBinaryImporter has no per-import timeout/batch-size/check-constraints/table-lock
         // controls, and NpgsqlConnection.CommandTimeout has no public setter (it's derived from
@@ -234,7 +237,7 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         var copyCommand = BuildCopyCommand(schemaName, tableName, data);
 
         // BeginBinaryImportAsync returns Task<NpgsqlBinaryImporter>
-        if (BeginBinaryImportAsyncMethod.Invoke(connection, new object[] { copyCommand, cancellationToken }) is not Task importerTask)
+        if (BeginBinaryImportAsyncMethod.Invoke(npgsqlConnection, new object[] { copyCommand, cancellationToken }) is not Task importerTask)
             throw new InvalidOperationException("Failed to begin async binary import.");
 
         await importerTask.ConfigureAwait(false);
@@ -330,12 +333,16 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
     /// provider rejects a mismatched transaction rather than proceeding; this does the same for
     /// the one mismatch that is detectable here.
     /// </summary>
-    private static void ValidateTransaction(IDbConnection connection, IDbTransaction? transaction)
+    /// <remarks>
+    /// AUD-R41 F05: with a decorated connection the transaction may report either the decorator or
+    /// the NpgsqlConnection underneath it, and both are the connection the copy runs on.
+    /// </remarks>
+    private static void ValidateTransaction(IDbConnection connection, IDbConnection npgsqlConnection, IDbTransaction? transaction)
     {
         if (transaction is null)
             return;
 
-        if (!ReferenceEquals(transaction.Connection, connection))
+        if (!ReferenceEquals(transaction.Connection, connection) && !ReferenceEquals(transaction.Connection, npgsqlConnection))
             throw new ArgumentException(
                 "BulkCopyOptions.Transaction must belong to the connection the copy runs on. " +
                 "PostgreSQL's binary COPY joins the connection's ambient transaction and cannot " +
