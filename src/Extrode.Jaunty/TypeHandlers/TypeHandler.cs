@@ -29,9 +29,10 @@ namespace Extrode.Jaunty.TypeHandlers;
 /// 
 /// public class GuidAsStringHandler : TypeHandler&lt;Guid&gt;
 /// {
-///     public override Guid Parse(object dbValue)
+///     public override Guid Parse(object? dbValue)
 ///     {
-///         if (dbValue is null)
+///         // A NULL column arrives as DBNull.Value, not null
+///         if (dbValue is null or DBNull)
 ///             return Guid.Empty;
 ///         
 ///         if (dbValue is string str)

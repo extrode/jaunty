@@ -178,7 +178,7 @@ public JauntyConfigBuilder RegisterTypeHandler<T>(Func<object?, T> fromDb, Func<
 // Store Guid values as strings
 JauntyConfig.Configure(c => c.RegisterTypeHandler<Guid>(
     fromDb: dbValue => dbValue is string s ? Guid.Parse(s) : Guid.Empty,
-    toDb: value => value == Guid.Empty ? null : value.Value.ToString("D")));
+    toDb: value => value == Guid.Empty ? null : value.ToString("D")));
 ```
 
 **Class-based registration:**
@@ -190,11 +190,12 @@ public JauntyConfigBuilder RegisterTypeHandler<T>(TypeHandler<T> handler)
 ```csharp
 public class GuidAsStringHandler : TypeHandler<Guid>
 {
+    // A NULL column arrives as DBNull.Value, which falls through to Guid.Empty
     public override Guid Parse(object? dbValue) =>
         dbValue is string s ? Guid.Parse(s) : Guid.Empty;
 
-    public override object? ToDbValue(Guid? value) =>
-        value is null || value == Guid.Empty ? null : value.Value.ToString("D");
+    public override object? ToDbValue(Guid value) =>
+        value == Guid.Empty ? null : value.ToString("D");
 }
 
 JauntyConfig.Configure(c => c.RegisterTypeHandler(new GuidAsStringHandler()));
