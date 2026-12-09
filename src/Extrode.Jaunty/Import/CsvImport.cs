@@ -511,9 +511,9 @@ public static class CsvImportExtensions
             ? $"--schema {sqliteDialect.EscapeTableName(null, tableName.Substring(0, schemaDot))} "
             : string.Empty;
 
-        // filePath comes from the caller and is embedded verbatim in the sqlite3 CLI's dot-command
-        // script (piped over stdin); a quote or newline would let it break out of the quoted argument
-        // and inject arbitrary dot-commands (e.g. ".system") into the sqlite3 CLI process.
+        // filePath comes from the caller and is embedded verbatim in a sqlite3 CLI dot-command; a
+        // quote or newline would let it break out of the quoted argument and inject arbitrary
+        // dot-commands (e.g. ".system") into the sqlite3 CLI process.
         if (filePath.IndexOfAny(SqliteCliUnsafeChars) >= 0)
             throw new ArgumentException($"File path contains characters that are not supported by the sqlite3 CLI import command: {filePath}", nameof(filePath));
 
@@ -542,22 +542,28 @@ public static class CsvImportExtensions
         // the same file must be rejected here before the CLI sees it.
         ThrowIfAnyRecordHasSurplusFields(filePath, options, cancellationToken);
 
-        // Build sqlite3 commands
-        var commands = new StringBuilder();
-        commands.AppendLine(".mode csv");
+        var commands = new List<string> { ".mode csv" };
 
         if (options.Delimiter != ',')
-            commands.AppendLine($".separator \"{options.Delimiter}\"");
+            commands.Add($".separator \"{options.Delimiter}\"");
 
         if (options.HasHeader && tableExists)
-            commands.AppendLine($".import --skip 1 {schemaOption}\"{filePath.Replace("\\", "/")}\" {escapedTableName}");
+            commands.Add($".import --skip 1 {schemaOption}\"{filePath.Replace("\\", "/")}\" {escapedTableName}");
         else
-            commands.AppendLine($".import {schemaOption}\"{filePath.Replace("\\", "/")}\" {escapedTableName}");
+            commands.Add($".import {schemaOption}\"{filePath.Replace("\\", "/")}\" {escapedTableName}");
+
+        // The dot-commands travel as command-line arguments, not over stdin. On .NET Framework the
+        // redirected stdin writer uses Console.InputEncoding and writes its preamble as soon as the
+        // process starts, so under a UTF-8 console code page sqlite3 read a BOM before ".mode csv",
+        // took the line for SQL and failed with 'Parse error near line 1: near "."'.
+        var arguments = new StringBuilder(QuoteProcessArgument(dbPath));
+        foreach (string command in commands)
+            arguments.Append(' ').Append(QuoteProcessArgument(command));
 
         var psi = new ProcessStartInfo
         {
             FileName = "sqlite3",
-            Arguments = $"\"{dbPath}\"",
+            Arguments = arguments.ToString(),
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -579,7 +585,6 @@ public static class CsvImportExtensions
 
         try
         {
-            process.StandardInput.Write(commands.ToString());
             process.StandardInput.Close();
         }
         catch (IOException) when (cancellationToken.IsCancellationRequested)
@@ -599,6 +604,44 @@ public static class CsvImportExtensions
         // sqlite3 doesn't report row count; count lines in file minus header
         return CountCsvRows(filePath, options.HasHeader, options.Quote, options.Encoding);
     }
+
+    /// <summary>
+    /// Quotes <paramref name="argument"/> for <see cref="ProcessStartInfo.Arguments"/> so the child
+    /// receives it as one argv entry, by the rules the MSVC runtime and .NET's own Unix splitter
+    /// share: backslashes are literal except before a quote, where each is doubled and the quote is
+    /// escaped.
+    /// </summary>
+    internal static string QuoteProcessArgument(string argument)
+    {
+        if (argument.Length > 0 && argument.IndexOfAny(ProcessArgumentSpecialChars) < 0)
+            return argument;
+
+        var quoted = new StringBuilder(argument.Length + 2).Append('"');
+        for (int i = 0; i < argument.Length; i++)
+        {
+            int backslashes = 0;
+            while (i < argument.Length && argument[i] == '\\')
+            {
+                backslashes++;
+                i++;
+            }
+
+            if (i == argument.Length)
+            {
+                quoted.Append('\\', backslashes * 2);
+                break;
+            }
+
+            if (argument[i] == '"')
+                quoted.Append('\\', backslashes * 2 + 1).Append('"');
+            else
+                quoted.Append('\\', backslashes).Append(argument[i]);
+        }
+
+        return quoted.Append('"').ToString();
+    }
+
+    private static readonly char[] ProcessArgumentSpecialChars = { ' ', '\t', '\n', '\v', '"' };
 
     /// <summary>
     /// Applies ImportViaPreparedStatements' field-count rule to the whole file: a record with more
