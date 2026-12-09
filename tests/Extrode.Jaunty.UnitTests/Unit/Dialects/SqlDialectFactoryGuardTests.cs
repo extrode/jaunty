@@ -19,6 +19,7 @@ namespace Extrode.Jaunty.Tests.Unit.Dialects;
 /// <see cref="SqlDialectFactory.GetDialect"/>, so there is no live cross-test race today.
 /// </para>
 /// </summary>
+[Collection(ConfigurationGenerationCollection.Name)]
 public class SqlDialectFactoryGuardTests
 {
     private sealed class UnknownConnection : IDbConnection
