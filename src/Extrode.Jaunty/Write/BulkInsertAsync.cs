@@ -21,6 +21,17 @@ public static partial class Jaunty
     /// <summary>
     /// Asynchronously inserts multiple entities into the database in a single transaction.
     /// </summary>
+    /// <typeparam name="T">The entity type to insert. Must be a class with a parameterless constructor.</typeparam>
+    /// <param name="connection">The database connection to execute the bulk insert against. Must be a <see cref="DbConnection"/>.</param>
+    /// <param name="entities">The collection of entities to insert. Must not contain <see langword="null"/> entries.</param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <returns>
+    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
+    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
+    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// </returns>
     /// <remarks>
     /// <para>
     /// Identity values are populated back onto entities only when the row count and provider
@@ -44,6 +55,28 @@ public static partial class Jaunty
     /// globally.
     /// </para>
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// public class Product
+    /// {
+    ///     public int Id { get; set; }
+    ///     public string Name { get; set; }
+    ///     public decimal Price { get; set; }
+    /// }
+    /// 
+    /// var products = new List&lt;Product&gt;
+    /// {
+    ///     new Product { Name = "Widget", Price = 19.99m },
+    ///     new Product { Name = "Gadget", Price = 29.99m }
+    /// };
+    /// 
+    /// int inserted = await connection.BulkInsertAsync(products);
+    /// Console.WriteLine($"Inserted {inserted} products");
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     public static ValueTask<int> BulkInsertAsync<T>(this IDbConnection connection, IEnumerable<T> entities, CancellationToken cancellationToken = default) where T : new()
     {
 #if NET8_0_OR_GREATER
@@ -61,11 +94,44 @@ public static partial class Jaunty
     /// <summary>
     /// Asynchronously inserts multiple entities into the database in a single transaction with command options.
     /// </summary>
+    /// <typeparam name="T">The entity type to insert. Must be a class with a parameterless constructor.</typeparam>
+    /// <param name="connection">The database connection to execute the bulk insert against. Must be a <see cref="DbConnection"/>.</param>
+    /// <param name="entities">The collection of entities to insert. Must not contain <see langword="null"/> entries.</param>
+    /// <param name="options">
+    /// Command options for configuring the bulk insert execution. Use
+    /// <see cref="CommandOptions.WithTransaction(IDbTransaction)"/> for transactions or
+    /// <see cref="CommandOptions.WithTimeout(int)"/> for command timeout.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <returns>
+    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
+    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
+    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// </returns>
     /// <remarks>
     /// See <see cref="BulkInsertAsync{T}(IDbConnection, IEnumerable{T}, CancellationToken)"/> for
     /// the identity-population caveat (only the loop-based insert path populates entity IDs back)
     /// and for constraint enforcement, which applies on every route.
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// // Bulk insert inside a caller-owned transaction
+    /// using var tx = connection.BeginTransaction();
+    /// var products = new List&lt;Product&gt;
+    /// {
+    ///     new Product { Name = "Widget", Price = 19.99m },
+    ///     new Product { Name = "Gadget", Price = 29.99m }
+    /// };
+    /// 
+    /// int inserted = await connection.BulkInsertAsync(products, CommandOptions.WithTransaction(tx));
+    /// tx.Commit();
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     public static ValueTask<int> BulkInsertAsync<T>(this IDbConnection connection, IEnumerable<T> entities, CommandOptions options, CancellationToken cancellationToken = default) where T : new()
     {
 #if NET8_0_OR_GREATER
@@ -83,6 +149,17 @@ public static partial class Jaunty
     /// <summary>
     /// Asynchronously inserts multiple entities into the database, bypassing foreign key constraint checks.
     /// </summary>
+    /// <typeparam name="T">The entity type to insert. Must be a class with a parameterless constructor.</typeparam>
+    /// <param name="connection">The database connection to execute the bulk insert against. Must be a <see cref="DbConnection"/>.</param>
+    /// <param name="entities">The collection of entities to insert. Must not contain <see langword="null"/> entries.</param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <returns>
+    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
+    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
+    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// </returns>
     /// <remarks>
     /// <para>
     /// See <see cref="BulkInsertAsync{T}(IDbConnection, IEnumerable{T}, CancellationToken)"/> for
@@ -95,9 +172,31 @@ public static partial class Jaunty
     /// The <see cref="NotSupportedException"/> below only applies to datasets below that threshold.
     /// </para>
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// public class Product
+    /// {
+    ///     public int Id { get; set; }
+    ///     public string Name { get; set; }
+    ///     public decimal Price { get; set; }
+    /// }
+    /// 
+    /// var products = new List&lt;Product&gt;
+    /// {
+    ///     new Product { Name = "Widget", Price = 19.99m },
+    ///     new Product { Name = "Gadget", Price = 29.99m }
+    /// };
+    /// 
+    /// int inserted = await connection.BulkInsertIgnoreConstraintsAsync(products);
+    /// Console.WriteLine($"Inserted {inserted} products");
+    /// </code>
+    /// </example>
     /// <exception cref="NotSupportedException">
     /// Thrown if the database provider doesn't support session-level foreign key toggling
     /// (e.g., SQL Server) and the dataset is below the native bulk-copy threshold.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
     /// </exception>
     public static ValueTask<int> BulkInsertIgnoreConstraintsAsync<T>(this IDbConnection connection, IEnumerable<T> entities, CancellationToken cancellationToken = default) where T : new()
     {
@@ -116,6 +215,22 @@ public static partial class Jaunty
     /// <summary>
     /// Asynchronously inserts multiple entities into the database, bypassing foreign key constraint checks, with command options.
     /// </summary>
+    /// <typeparam name="T">The entity type to insert. Must be a class with a parameterless constructor.</typeparam>
+    /// <param name="connection">The database connection to execute the bulk insert against. Must be a <see cref="DbConnection"/>.</param>
+    /// <param name="entities">The collection of entities to insert. Must not contain <see langword="null"/> entries.</param>
+    /// <param name="options">
+    /// Command options for configuring the bulk insert execution. Use
+    /// <see cref="CommandOptions.WithTransaction(IDbTransaction)"/> for transactions or
+    /// <see cref="CommandOptions.WithTimeout(int)"/> for command timeout.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <returns>
+    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
+    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
+    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// </returns>
     /// <remarks>
     /// <para>
     /// See <see cref="BulkInsertAsync{T}(IDbConnection, IEnumerable{T}, CancellationToken)"/> for
@@ -128,9 +243,26 @@ public static partial class Jaunty
     /// The <see cref="NotSupportedException"/> below only applies to datasets below that threshold.
     /// </para>
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// // Bulk insert inside a caller-owned transaction
+    /// using var tx = connection.BeginTransaction();
+    /// var products = new List&lt;Product&gt;
+    /// {
+    ///     new Product { Name = "Widget", Price = 19.99m },
+    ///     new Product { Name = "Gadget", Price = 29.99m }
+    /// };
+    /// 
+    /// int inserted = await connection.BulkInsertIgnoreConstraintsAsync(products, CommandOptions.WithTransaction(tx));
+    /// tx.Commit();
+    /// </code>
+    /// </example>
     /// <exception cref="NotSupportedException">
     /// Thrown if the database provider doesn't support session-level foreign key toggling
     /// and the dataset is below the native bulk-copy threshold.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
     /// </exception>
     public static ValueTask<int> BulkInsertIgnoreConstraintsAsync<T>(this IDbConnection connection, IEnumerable<T> entities, CommandOptions options, CancellationToken cancellationToken = default) where T : new()
     {
