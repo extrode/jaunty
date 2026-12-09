@@ -587,9 +587,10 @@ public static class CsvImportExtensions
         {
             process.StandardInput.Close();
         }
-        catch (IOException) when (cancellationToken.IsCancellationRequested)
+        catch (IOException)
         {
-            // The pipe broke because the process was killed; reported as cancellation below.
+            // sqlite3 never reads stdin (the commands are arguments), so a pipe broken by an early
+            // exit or a kill loses nothing; cancellation and the exit code are reported below.
         }
 
         string stderr = process.StandardError.ReadToEnd();
