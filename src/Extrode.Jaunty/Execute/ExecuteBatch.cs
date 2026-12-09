@@ -382,7 +382,13 @@ public static partial class Jaunty
                 // cache a compiled plan for repeated CommandText don't recompile it every row.
                 if (!prepared)
                 {
+                    // AUD-R41 F36: PrepareAsync, not the blocking Prepare(), on the async path; a provider that
+                    // prepares on the server would otherwise hold a pool thread and ignore the token.
+#if NET8_0_OR_GREATER
+                    try { await command.PrepareAsync(cancellationToken).ConfigureAwait(false); } catch when (!cancellationToken.IsCancellationRequested) { /* Best effort — not all providers support this */ }
+#else
                     try { command.Prepare(); } catch { /* Best effort — not all providers support this */ }
+#endif
                     prepared = true;
                 }
 

@@ -220,7 +220,7 @@ internal static class WriteParameterCache<T> where T : new()
     /// and bound whatever overlapped. That silently absorbed any disagreement between the metadata
     /// that created the parameters (<c>PrepareInsertParameters</c> and friends, from
     /// <c>cached.Metadata</c>) and the metadata these getters were compiled from
-    /// (<see cref="ResolveMetadata"/>, resolved independently in this type's static constructor).
+    /// (<see cref="ResolveMetadata"/>, resolved independently by <see cref="Bindings.Build"/>).
     /// The two are resolved separately, so they can disagree - spec 008 §7.1 records
     /// binders-from-a-different-Extrode.Jaunty-version as a real deployment shape.
     /// </para>
@@ -234,14 +234,15 @@ internal static class WriteParameterCache<T> where T : new()
     /// <para>
     /// The count check runs on every bind (O(1)). The name check runs once <em>per parameter
     /// collection</em>, not once ever: an earlier version memoised it with a plain bool, which was
-    /// unsound. The two sides are not equally static - the getters are frozen when
-    /// <c>WriteParameterCache&lt;T&gt;</c>'s static constructor runs, but the parameters come from
+    /// unsound. The two sides are cached on different keys - the getters are built lazily by
+    /// <see cref="Bindings.Build"/> and rebuilt only when <see cref="ConfigurationGeneration.Current"/>
+    /// moves (see <see cref="Current"/>), but the parameters come from
     /// <c>CrudSqlCache.GetSql&lt;T&gt;(connection)</c>, which is keyed on
     /// <c>(entityType, connectionType)</c> and so re-resolves metadata the first time a given
     /// <typeparamref name="T"/> is used on a new connection type. If the public
     /// <c>JauntyConfig.ReflectionTableMetadataResolver</c> is replaced in between (a supported
     /// operation - <c>JauntyConfig.Reset()</c> and re-registration are both public), the second
-    /// resolution can order columns differently while the getters keep the first order. That is an
+    /// resolution can order columns differently from the getters built under another generation. That is an
     /// <em>equal-count reorder</em>: the worst misbind available, and the one the count check cannot
     /// see. Checking each collection the first time this setter sees it costs one weak-table lookup
     /// per bind - the bulk loops reuse a single collection for every row - and closes the case this

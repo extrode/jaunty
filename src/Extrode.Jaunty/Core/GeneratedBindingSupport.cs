@@ -103,12 +103,20 @@ public static class GeneratedBindingSupport
     /// The lookup key is <typeparamref name="T"/>, and the generator passes the property's
     /// <em>underlying</em> (non-nullable) type - the same key the reflection twin uses. Only
     /// reached when <see cref="HasHandlers"/> is true, so a handler registered for some other type
-    /// costs the lookup and the conversion but still returns the fast path's answer. NULL columns
-    /// never reach here: both the generated read path and the reflection twin's
-    /// <c>PropertySetter.Set</c> skip a DBNull column before the setter runs.
+    /// costs the lookup and the conversion but still returns the fast path's answer.
+    /// <para>
+    /// AUD-R41 F34: the generated read path does not check <c>IsDBNull</c> before calling this for
+    /// a non-nullable value-type property, so a NULL column does reach here. The reflection twin's
+    /// <c>PropertySetter.Set</c> rejects that column before the handler runs; this throws too,
+    /// instead of letting a handler's null become <c>default(T)</c>. The generated catch then
+    /// re-throws it as "Cannot assign NULL to non-nullable property 'X'".
+    /// </para>
     /// </remarks>
     public static T FromDbValue<T>(object dbValue)
     {
+        if (dbValue is DBNull && default(T) is not null)
+            throw new InvalidOperationException($"Cannot assign NULL to non-nullable '{typeof(T).Name}'.");
+
         if (TryParseWithHandler<T>(dbValue, out object? converted))
             return converted is null ? default! : AsHandledType<T>(converted);
 

@@ -167,6 +167,17 @@ public class DictionaryParameterCasingTests
     // ------------------------------------------------------------------
 
     [Fact]
+    public void ObjectPropertiesDifferingOnlyInCase_AreRefused()
+    {
+        using SqliteConnection connection = Seed();
+
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => Name(connection, new { Id = 7, ID = 5 }));
+
+        Assert.Equal("parameters", ex.ParamName);
+        Assert.Contains("differing only in case", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AMissingKey_StillThrows()
     {
         using SqliteConnection connection = Seed();
