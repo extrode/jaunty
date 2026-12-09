@@ -3,6 +3,8 @@ name: boomerang-mirror
 on:
   push:
     branches: ['dev', 'main']
+permissions:
+  contents: read
 concurrency:
   group: boomerang-mirror-${{ github.ref }}
   cancel-in-progress: true
