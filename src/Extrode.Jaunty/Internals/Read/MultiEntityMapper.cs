@@ -11,11 +11,14 @@ namespace Extrode.Jaunty.Internals.Read;
 internal sealed class MultiEntityMapper<T1, T2> where T1 : new() where T2 : new()
 {
     // Keyed by reader column layout (field count + names), not just (typeof(T1), typeof(T2)) -
-    // mirrors MultiEntityMapperN.cs's arity-3..7 BuildSchemaKey rationale. Since this class is
-    // already generic on T1/T2, a static field's typeof(T1)/typeof(T2) never vary per
-    // instantiation, so keying on them alone amounted to a single-entry cache: two different
-    // multi-entity queries projecting into the same (T1, T2) pair but splitting columns
-    // differently would silently reuse the first query's cached split points.
+    // mirrors MultiEntityMapperN.cs's arity-3..7 BuildSchemaKey. CreateMapper does not read the
+    // reader, and the built-in Extrode.Jaunty.Extensions.Reflection resolver returns a delegate
+    // that does its own schema-keyed lookup per row, so for it every key maps to an equivalent
+    // mapper and the schema key only costs a string join per query. The key is kept for custom
+    // JauntyConfig.ReflectionMultiMapperResolver implementations whose delegate binds to the
+    // column layout of the first reader it sees: keyed on the type pair alone, a second query
+    // with a different layout would reuse that binding
+    // (MultiEntityMapperTests.Build_Arity2_DifferentColumnSets_SameFieldCount_DoNotCollide).
     //
     // AUD-R26-053: bounded. The key is the result set's column-name list, so it is caller-controlled
     // through the SELECT list, and this was a ConcurrentDictionary that nothing ever removed from -

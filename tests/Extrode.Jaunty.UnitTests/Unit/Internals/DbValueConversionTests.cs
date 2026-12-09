@@ -221,6 +221,16 @@ public class DbValueConversionTests
         Assert.Throws<InvalidCastException>(
             () => DbValueConversion.Convert(TimeSpan.FromHours(-1), typeof(TimeOnly)));
     }
+
+    [Fact]
+    public void TimeOnly_FromAnOutOfRangeInterval_NamesTheRangeNotByteArrays()
+    {
+        InvalidCastException ex = Assert.Throws<InvalidCastException>(
+            () => DbValueConversion.Convert(TimeSpan.FromHours(25), typeof(TimeOnly)));
+
+        Assert.Contains("24 hours", ex.Message);
+        Assert.DoesNotContain("byte", ex.Message);
+    }
 #endif
 
     // ------------------------------------------------------------------

@@ -455,7 +455,13 @@ public static partial class Jaunty
         // require explicit DbType on all parameters, which we can't guarantee here.
         DbParameterCollection pCollection = command.Parameters;
         valueSetter(pCollection, entityList[0]);
+        // AUD-R41 F36: PrepareAsync, not the blocking Prepare(), on the async path; a provider that
+        // prepares on the server would otherwise hold a pool thread and ignore the token.
+#if NET8_0_OR_GREATER
+        try { await command.PrepareAsync(cancellationToken).ConfigureAwait(false); } catch when (!cancellationToken.IsCancellationRequested) { /* Best effort — not all providers support this */ }
+#else
         try { command.Prepare(); } catch { /* Best effort — not all providers support this */ }
+#endif
 
         cancellationToken.ThrowIfCancellationRequested();
         int totalInserted = await ExecuteInsertAndSetIdAsync(command, entityList[0], idSetter, cancellationToken).ConfigureAwait(false);

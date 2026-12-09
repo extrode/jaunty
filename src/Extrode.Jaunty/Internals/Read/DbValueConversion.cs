@@ -131,7 +131,9 @@ internal static class DbValueConversion
             {
                 return timeOnlySource >= TimeSpan.Zero && timeOnlySource < TimeSpan.FromDays(1)
                     ? TimeOnly.FromTimeSpan(timeOnlySource)
-                    : throw NoConversion(value, underlyingType);
+                    : throw new InvalidCastException(
+                        $"Cannot convert the TimeSpan value '{timeOnlySource}' to '{underlyingType.FullName}': a TimeOnly must be at least 00:00:00 and less than 24 hours. " +
+                        "Map the property as TimeSpan to read durations or intervals outside that range.");
             }
 
             if (value is DateTime timeOnlyTimestamp) return TimeOnly.FromDateTime(timeOnlyTimestamp);

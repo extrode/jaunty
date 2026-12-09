@@ -346,7 +346,13 @@ public static partial class Jaunty
                         valueSetter(pCollection, entity);
                         if (isFirst)
                         {
+                            // AUD-R41 F36: PrepareAsync, not the blocking Prepare(), on the async path; a provider that
+                            // prepares on the server would otherwise hold a pool thread and ignore the token.
+#if NET8_0_OR_GREATER
+                            try { await command.PrepareAsync(cancellationToken).ConfigureAwait(false); } catch when (!cancellationToken.IsCancellationRequested) { /* Best effort — not all providers support this */ }
+#else
                             try { command.Prepare(); } catch { /* Best effort — not all providers support this */ }
+#endif
                             isFirst = false;
                         }
                         totalUpdated += await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

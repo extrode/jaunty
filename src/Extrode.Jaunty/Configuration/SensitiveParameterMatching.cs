@@ -32,8 +32,9 @@ public enum SensitiveParameterMatching
     WholeWord = 0,
 
     /// <summary>
-    /// A parameter is sensitive only when its name equals a configured name exactly, ignoring case,
-    /// any provider prefix and separator style. This was the behaviour before AUD-R26.
+    /// A parameter is sensitive only when its name, less any provider prefix (<c>@</c>, <c>:</c>,
+    /// <c>?</c>, <c>$</c>), equals a configured name ignoring case. Separator style is not ignored:
+    /// <c>Api_Key</c> does not match a configured <c>ApiKey</c>.
     /// </summary>
     /// <remarks>
     /// Available for callers who chose exact matching deliberately. Prefer <see cref="WholeWord"/>:

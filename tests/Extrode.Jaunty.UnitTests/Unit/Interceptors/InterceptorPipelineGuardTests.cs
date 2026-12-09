@@ -90,6 +90,35 @@ public sealed class InterceptorPipelineGuardTests
     }
 
     [Fact]
+    public void Sync_SubscriberThrowingOnExecuting_StillRunsTheCommand()
+    {
+        var (pipeline, interceptor, subscription, listener) = Build(JauntyDiagnosticListener.CommandExecutingEventName);
+        using (listener)
+        using (subscription)
+        {
+            int result = pipeline.ExecuteWithInterception("SELECT 1", null, new NpgsqlConnection(), CommandType.Text, () => 7);
+
+            Assert.Equal(7, result);
+            Assert.Equal(["executing", "executed"], interceptor.Calls);
+        }
+    }
+
+    [Fact]
+    public async Task Async_SubscriberThrowingOnExecuting_StillRunsTheCommand()
+    {
+        var (pipeline, interceptor, subscription, listener) = Build(JauntyDiagnosticListener.CommandExecutingEventName);
+        using (listener)
+        using (subscription)
+        {
+            int result = await pipeline.ExecuteWithInterceptionAsync(
+                "SELECT 1", null, new NpgsqlConnection(), CommandType.Text, () => new ValueTask<int>(7), CancellationToken.None);
+
+            Assert.Equal(7, result);
+            Assert.Equal(["executing", "executed"], interceptor.Calls);
+        }
+    }
+
+    [Fact]
     public void Sync_SubscriberThrowingOnFailed_KeepsTheOriginalException_AndRunsTheInterceptors()
     {
         var (pipeline, interceptor, subscription, listener) = Build(JauntyDiagnosticListener.CommandFailedEventName);

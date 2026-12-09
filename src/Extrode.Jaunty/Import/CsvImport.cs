@@ -603,7 +603,7 @@ public static class CsvImportExtensions
             throw new InvalidOperationException($"sqlite3 import failed (exit code {process.ExitCode}): {stderr}");
 
         // sqlite3 doesn't report row count; count lines in file minus header
-        return CountCsvRows(filePath, options.HasHeader, options.Quote, options.Encoding);
+        return CountCsvRows(filePath, options.HasHeader, options.Delimiter, options.Quote, options.Encoding);
     }
 
     /// <summary>
@@ -653,14 +653,14 @@ public static class CsvImportExtensions
     {
         using var reader = new StreamReader(filePath, options.Encoding);
 
-        string? firstLine = ReadCsvRecord(reader, options.Quote);
+        string? firstLine = ReadCsvRecord(reader, options.Delimiter, options.Quote);
         if (firstLine == null)
             return;
 
         int columnCount = ParseCsvLine(firstLine, options.Delimiter, options.Quote).Length;
         long recordNumber = 1;
         string? line;
-        while ((line = ReadCsvRecord(reader, options.Quote)) != null)
+        while ((line = ReadCsvRecord(reader, options.Delimiter, options.Quote)) != null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             recordNumber++;
@@ -690,7 +690,7 @@ public static class CsvImportExtensions
         int columnCount;
         using (var reader = new StreamReader(filePath, options.Encoding))
         {
-            string? firstLine = ReadCsvRecord(reader, options.Quote);
+            string? firstLine = ReadCsvRecord(reader, options.Delimiter, options.Quote);
             if (firstLine == null)
                 return 0;
 
@@ -751,11 +751,11 @@ public static class CsvImportExtensions
 
             // Skip header
             if (options.HasHeader)
-                ReadCsvRecord(streamReader, options.Quote);
+                ReadCsvRecord(streamReader, options.Delimiter, options.Quote);
 
             string? line;
             long recordNumber = options.HasHeader ? 1 : 0;
-            while ((line = ReadCsvRecord(streamReader, options.Quote)) != null)
+            while ((line = ReadCsvRecord(streamReader, options.Delimiter, options.Quote)) != null)
             {
                 recordNumber++;
 
@@ -885,7 +885,7 @@ public static class CsvImportExtensions
                     throw;
                 }
 
-                return CountCsvRows(filePath, options.HasHeader, options.Quote, options.Encoding);
+                return CountCsvRows(filePath, options.HasHeader, options.Delimiter, options.Quote, options.Encoding);
             }
 
             RequireCopyImportProvider(connection);
@@ -945,9 +945,14 @@ public static class CsvImportExtensions
                     using var fileReader = new StreamReader(filePath, options.Encoding);
                     char[] buffer = new char[CopyBufferChars];
                     int read;
+                    // AUD-R41 F37: the token used to be honoured only by OpenAsync, so cancelling a
+                    // large import had no effect until the whole file was sent and committed.
+                    // Checked once per buffer; the catch below then cancels the COPY.
+                    cancellationToken.ThrowIfCancellationRequested();
                     while ((read = await fileReader.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
                     {
                         await textWriter.WriteAsync(buffer, 0, read).ConfigureAwait(false);
+                        cancellationToken.ThrowIfCancellationRequested();
                     }
 
                     // AUD-R38-012: completing the copy flushes the tail, sends CopyDone and waits
@@ -971,7 +976,7 @@ public static class CsvImportExtensions
                     throw;
                 }
 
-                return CountCsvRows(filePath, options.HasHeader, options.Quote, options.Encoding);
+                return CountCsvRows(filePath, options.HasHeader, options.Delimiter, options.Quote, options.Encoding);
             }
 
             RequireCopyImportProvider(connection);
@@ -1544,43 +1549,68 @@ public static class CsvImportExtensions
     // RFC 4180 allows a quoted field to contain embedded newlines. Reading physical lines with
     // StreamReader.ReadLine() and parsing each independently (as ImportViaPreparedStatements used
     // to) silently splits such a field across two "rows" instead of one, corrupting the imported
-    // data. This joins consecutive physical lines with '\n' as long as the accumulated text has an
-    // odd number of quote characters (RFC 4180's doubled "" escape always contributes quote chars
-    // in pairs, so an odd running total means we are still inside an open quoted field), so a
-    // logical record spanning multiple physical lines is read - and later parsed - as one.
-    private static string? ReadCsvRecord(StreamReader reader, char quote)
+    // data. This reads one logical record, ending it at a line break only outside a quoted field.
+    //
+    // AUD-R41 F37: this used to join ReadLine() pieces while the running quote count was odd. That
+    // counted a quote inside an unquoted field (5" pipe), which ParseCsvLine treats as a literal,
+    // so the next row was merged into this one and the import returned too few rows. It also
+    // rejoined the pieces with "\n", so a CRLF or bare CR inside a quoted field was stored as LF,
+    // unlike the PostgreSQL STDIN path, which copies the file verbatim (AUD-R34-010). A quote now
+    // opens a quoted field only at the start of a field, as in ParseCsvLine, and characters inside
+    // a quoted field, line breaks included, are kept as they are.
+    private static string? ReadCsvRecord(StreamReader reader, char delimiter, char quote)
     {
-        string? line = reader.ReadLine();
-        if (line is null)
+        int c = reader.Read();
+        if (c < 0)
             return null;
 
-        while (!HasEvenQuoteCount(line, quote) && !reader.EndOfStream)
+        var record = new StringBuilder();
+        bool inQuotes = false;
+        bool atFieldStart = true;
+
+        for (; c >= 0; c = reader.Read())
         {
-            string? next = reader.ReadLine();
-            if (next is null)
+            char ch = (char)c;
+
+            if (inQuotes)
+            {
+                record.Append(ch);
+                if (ch == quote)
+                {
+                    if (reader.Peek() == quote)
+                        record.Append((char)reader.Read());
+                    else
+                        inQuotes = false;
+                }
+
+                continue;
+            }
+
+            if (ch == '\n')
                 break;
-            line += "\n" + next;
+
+            if (ch == '\r')
+            {
+                if (reader.Peek() == '\n')
+                    reader.Read();
+                break;
+            }
+
+            if (ch == quote && atFieldStart)
+                inQuotes = true;
+
+            atFieldStart = ch == delimiter;
+            record.Append(ch);
         }
 
-        return line;
+        return record.ToString();
     }
 
-    private static bool HasEvenQuoteCount(string line, char quote)
-    {
-        int count = 0;
-        for (int i = 0; i < line.Length; i++)
-        {
-            if (line[i] == quote)
-                count++;
-        }
-        return count % 2 == 0;
-    }
-
-    private static long CountCsvRows(string filePath, bool hasHeader, char quote, Encoding encoding)
+    private static long CountCsvRows(string filePath, bool hasHeader, char delimiter, char quote, Encoding encoding)
     {
         long count = 0;
         using var reader = new StreamReader(filePath, encoding);
-        while (ReadCsvRecord(reader, quote) != null)
+        while (ReadCsvRecord(reader, delimiter, quote) != null)
             count++;
 
         if (hasHeader && count > 0)
@@ -1637,8 +1667,8 @@ public static class CsvImportExtensions
                 // exit on i == len, having never seen a closing quote, and the field was then
                 // returned holding everything to the end of the record - the same RFC 4180 breach
                 // as characters-after-a-closing-quote, accepted in silence instead of thrown on.
-                // It compounds with ReadCsvRecord, which glues physical lines while the running
-                // quote count is odd: one stray quote absorbs the rest of the file into a single
+                // It compounds with ReadCsvRecord, which keeps reading lines while a quoted field
+                // is open: one unclosed quote absorbs the rest of the file into a single
                 // record, and the caller then sees either a record number that corresponds to no
                 // line in the file or a silently merged row.
                 if (!closed)
