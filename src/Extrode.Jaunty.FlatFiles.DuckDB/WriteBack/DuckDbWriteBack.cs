@@ -106,7 +106,7 @@ public sealed partial class DuckDb
     /// the documented "CSV source -&gt; Parquet output" export into a DuckDB binder error.
     /// </para>
     /// </remarks>
-    private string BuildCopyToSql(IFileSource source, string outputPath)
+    internal string BuildCopyToSql(IFileSource source, string outputPath)
     {
         var format = InferFormatFromExtension(outputPath);
         // AUD-R41 F17: a remote destination is passed through as-is, as FlatFile.ResolvePath does for reads.
@@ -230,7 +230,7 @@ public sealed partial class DuckDb
     /// configuration skips the header instead (AUD-R38-027).</item>
     /// </list>
     /// </remarks>
-    private static void RequireInPlaceWriteBackIsLossless(IFileSource source)
+    internal static void RequireInPlaceWriteBackIsLossless(IFileSource source)
     {
         if (source.FilePaths.Count > 1)
         {

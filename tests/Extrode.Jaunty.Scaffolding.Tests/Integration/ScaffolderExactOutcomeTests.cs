@@ -147,7 +147,7 @@ public class ScaffolderExactOutcomeTests : IDisposable
 
         Assert.Equal(
             "Multiple tables map to the same generated class name: Product <- [product, products]. " +
-            "Use ClassPrefix/ClassSuffix, disable Singularize, or exclude one of the tables.",
+            "Exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them.",
             result.Error);
     }
 
@@ -177,7 +177,7 @@ public class ScaffolderExactOutcomeTests : IDisposable
         Assert.Equal(
             "Multiple tables map to the same generated class name: " +
             "Category <- [categories, category]; Product <- [product, products]. " +
-            "Use ClassPrefix/ClassSuffix, disable Singularize, or exclude one of the tables.",
+            "Exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them.",
             result.Error);
     }
 

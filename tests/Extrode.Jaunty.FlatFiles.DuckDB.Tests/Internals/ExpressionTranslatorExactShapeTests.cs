@@ -108,7 +108,7 @@ public class ExpressionTranslatorExactShapeTests
 
         var (sql, parameters) = ExpressionTranslator.Translate(predicate);
 
-        Assert.Equal("(\"Region\" IN ($1) OR \"Region\" IS NULL)", sql);
+        Assert.Equal("(\"region\" IN ($1) OR \"region\" IS NULL)", sql);
         Assert.Equal("North", Assert.Single(parameters).Value);
     }
 
@@ -120,7 +120,7 @@ public class ExpressionTranslatorExactShapeTests
 
         var (sql, parameters) = ExpressionTranslator.Translate(predicate);
 
-        Assert.Equal("\"Region\" IS NULL", sql);
+        Assert.Equal("\"region\" IS NULL", sql);
         Assert.Empty(parameters);
     }
 

@@ -88,7 +88,7 @@ public sealed class Scaffolder
                 return ScaffoldResult.Failed(
                     "Multiple tables map to the same generated class name: " +
                     string.Join("; ", collisions) +
-                    ". Use ClassPrefix/ClassSuffix, disable Singularize, or exclude one of the tables.");
+                    ". Exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them.");
             }
 
             // Generate code
