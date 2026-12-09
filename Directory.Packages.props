@@ -39,7 +39,7 @@
     <PackageVersion Include="DuckDB.NET.Data.Full" Version="1.5.6.1" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
-    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
+    <PackageVersion Include="System.CommandLine" Version="2.0.16" />
     <!-- Npgsql: net8.0/net10.0 default is the current major; netstandard2.0/net472 override below
          pins the last release that still targets netstandard2.0. -->
     <PackageVersion Include="Npgsql" Version="10.0.3" Condition="'$(TargetFramework)' != 'netstandard2.0' AND '$(TargetFramework)' != 'net472'" />
@@ -64,8 +64,8 @@
          GetDecimal() now returns 16-sig-fig precision while (decimal)GetDouble() still rounds to 15.
          Bumping this needs a fix to the generator's invariant first, not just a test update. -->
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
-    <!-- pin: CVE-2026-84008 / CVE-2026-70162 (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7); patched in 8.0.2 / 10.0.13; Microsoft.Data.SqlClient 8.0.0 itself requires >= 10.0.15 on both TFMs, so a lower pin is an NU1605 downgrade -->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <!-- pin: CVE-2026-84008 / CVE-2026-70162 (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7); patched in 8.0.2 / 10.0.13; Microsoft.Data.SqlClient 8.0.0 (net10.0 only) requires >= 10.0.15, so a lower net10.0 pin is an NU1605 downgrade -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="8.0.2" Condition="'$(TargetFramework)' == 'net8.0'" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageVersion Include="MySqlConnector" Version="3.0.0" />
     <!-- MySql.Data 26.7.0: Oracle changed its version numbering scheme between 9.7.0 and this
