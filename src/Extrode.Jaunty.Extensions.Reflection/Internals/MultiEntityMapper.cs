@@ -62,13 +62,17 @@ internal sealed class MultiEntityMapper<T1, T2> where T1 : new() where T2 : new(
         if (ReaderCache.TryGetValue(reader, out ReaderCacheEntry? entry) && entry.Matches(reader))
             return entry.Mapper;
 
-        string schemaKey = BuildSchemaKey(reader);
+        // AUD-R41 F09: the generation is read once and used for both the schema key and the
+        // reader memo. Read twice, an Invalidate() in between tagged a mapper chosen under the old
+        // generation with the new one, and Matches then kept accepting it.
+        int generation = ConfigurationGeneration.Current;
+        string schemaKey = BuildSchemaKey(reader, generation);
         MultiEntityMapper<T1, T2> mapper = Cache.GetOrAdd(schemaKey, _ => Create(reader));
 
         // Not Remove-then-Add: ConditionalWeakTable.Add throws ArgumentException when the key is
         // already present, so that two-step form races with itself - two threads both miss, both
         // remove, both add, and the second Add throws. Same fix as MetadataCache.GetSetters.
-        var freshEntry = new ReaderCacheEntry(reader, mapper);
+        var freshEntry = new ReaderCacheEntry(reader, mapper, generation);
 #if NET8_0_OR_GREATER
         ReaderCache.AddOrUpdate(reader, freshEntry);
 #else
@@ -92,9 +96,9 @@ internal sealed class MultiEntityMapper<T1, T2> where T1 : new() where T2 : new(
         // long as the provider kept handing back the same reader instance.
         private readonly int _generation;
 
-        public ReaderCacheEntry(IDataReader reader, MultiEntityMapper<T1, T2> mapper)
+        public ReaderCacheEntry(IDataReader reader, MultiEntityMapper<T1, T2> mapper, int generation)
         {
-            _generation = ConfigurationGeneration.Current;
+            _generation = generation;
             _fieldCount = reader.FieldCount;
             _columnNames = new string[_fieldCount];
             for (int i = 0; i < _fieldCount; i++)
@@ -125,7 +129,7 @@ internal sealed class MultiEntityMapper<T1, T2> where T1 : new() where T2 : new(
     /// <summary>Alias for Get — builds or retrieves a cached mapper for the reader schema.</summary>
     public static MultiEntityMapper<T1, T2> Build(IDataReader reader) => Get(reader);
 
-    private static string BuildSchemaKey(IDataReader reader)
+    private static string BuildSchemaKey(IDataReader reader, int generation)
     {
         // AUD-R34-023: the generation is part of the key. Without it a JauntyConfig.ColumnNameResolver
         // change (or JauntyConfig.Reset(), both of which call ConfigurationGeneration.Invalidate())
@@ -134,7 +138,7 @@ internal sealed class MultiEntityMapper<T1, T2> where T1 : new() where T2 : new(
         // the delegate that cache rebuilds calls straight back into this one, which returned the
         // pre-change mapper for a column shape it had seen before.
         string[] parts = new string[reader.FieldCount + 1];
-        parts[0] = ConfigurationGeneration.Current.ToString() + "|" + reader.FieldCount.ToString();
+        parts[0] = generation.ToString() + "|" + reader.FieldCount.ToString();
 
         for (int i = 0; i < reader.FieldCount; i++)
             parts[i + 1] = reader.GetName(i) ?? string.Empty;

@@ -28,12 +28,15 @@ public sealed partial class DuckDb
         ArgumentNullException.ThrowIfNull(column);
 
         IFileSource source = GetSourceOrThrow<T>();
-        await TablePromoter.EnsurePromotedToTableAsync(_connection, source, _dialect, cancellationToken, options.Transaction).ConfigureAwait(false);
 
         var columnName = ExpressionTranslator.ResolveColumnName(column);
 
         var setParam = new DuckDBParameter { Value = value ?? DBNull.Value };
         (string whereSql, List<DuckDBParameter> whereParams) = ExpressionTranslator.Translate<T>(predicate, paramOffset: 1);
+
+        // AUD-R41 F15: promoted only once the column and predicate have translated, so a rejected
+        // Update leaves the source a live view rather than a committed in-memory snapshot.
+        await TablePromoter.EnsurePromotedToTableAsync(_connection, source, _dialect, cancellationToken, options.Transaction).ConfigureAwait(false);
 
         var allParams = new List<DuckDBParameter>(whereParams.Count + 1) { setParam };
         allParams.AddRange(whereParams);

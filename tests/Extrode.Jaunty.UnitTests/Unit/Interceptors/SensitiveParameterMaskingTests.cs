@@ -322,4 +322,35 @@ public class SensitiveParameterMaskingTests
         config.SensitiveParameterNames.Clear();
         Assert.False(config.IsSensitiveParameter("ApiKey"));
     }
+
+    [Theory]
+    [InlineData("Password1")]
+    [InlineData("@password_2")]
+    [InlineData("Token2Value")]
+    [InlineData("ApiKey1")]
+    [InlineData("Secret2fa")]
+    public void NumberedCredentialNamesAreMasked(string name)
+    {
+        Assert.True(new LoggingConfiguration().IsSensitiveParameter(name));
+    }
+
+    [Fact]
+    public void ANumberedNameDoesNotMatchAnotherNumber()
+    {
+        var config = new LoggingConfiguration().WithSensitiveParameters("Pin1");
+
+        Assert.True(config.IsSensitiveParameter("UserPin1"));
+        Assert.False(config.IsSensitiveParameter("UserPin2"));
+    }
+
+    [Theory]
+    [InlineData(SensitiveParameterMatching.Exact)]
+    [InlineData(SensitiveParameterMatching.WholeWord)]
+    public void APrefixedConfiguredNameMatchesInEitherMode(SensitiveParameterMatching matching)
+    {
+        var config = new LoggingConfiguration { SensitiveParameterMatching = matching }.WithSensitiveParameters("@Pin");
+
+        Assert.True(config.IsSensitiveParameter("@Pin"));
+        Assert.True(config.IsSensitiveParameter("Pin"));
+    }
 }

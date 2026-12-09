@@ -109,15 +109,15 @@ internal sealed class SqlServerBulkCopyProvider : IBulkCopyProvider
         if (SqlBulkCopyType == null)
             throw new InvalidOperationException("SqlBulkCopy is not available. Ensure Microsoft.Data.SqlClient or System.Data.SqlClient is installed.");
 
-        if (SqlConnectionType == null || !SqlConnectionType.IsInstanceOfType(connection))
+        // AUD-R41 F04: a decorated SqlConnection (MiniProfiler and the like) resolves to this
+        // provider through the dialect factory's look-through, so the copy looks through it too.
+        if (SqlConnectionType == null || global::Extrode.Jaunty.Dialects.SqlDialectFactory.FindProviderConnection(connection, SqlConnectionType) is not DbConnection sqlConnection)
             throw new ArgumentException("Connection must be a SqlConnection.", nameof(connection));
 
         if (WriteToServerMethod == null)
             throw new InvalidOperationException("SqlBulkCopy.WriteToServer could not be resolved via reflection.");
 
         ValidateTransaction(options.Transaction);
-
-        DbConnection sqlConnection = (DbConnection)connection;
 
         // Create SqlBulkCopy — constructor is always (SqlConnection, SqlBulkCopyOptions, SqlTransaction?)
         object? bulkCopyOptions = MapBulkCopyOptions(options);
@@ -151,7 +151,8 @@ internal sealed class SqlServerBulkCopyProvider : IBulkCopyProvider
         if (SqlBulkCopyType == null)
             throw new InvalidOperationException("SqlBulkCopy is not available. Ensure Microsoft.Data.SqlClient or System.Data.SqlClient is installed.");
 
-        if (SqlConnectionType == null || !SqlConnectionType.IsInstanceOfType(connection))
+        // AUD-R41 F04: see CopyToServerCore.
+        if (SqlConnectionType == null || global::Extrode.Jaunty.Dialects.SqlDialectFactory.FindProviderConnection(connection, SqlConnectionType) is not DbConnection sqlConnection)
             throw new ArgumentException("Connection must be a SqlConnection.", nameof(connection));
 
         if (WriteToServerAsyncMethod == null && WriteToServerMethod == null)
@@ -162,7 +163,7 @@ internal sealed class SqlServerBulkCopyProvider : IBulkCopyProvider
         // Create SqlBulkCopy — constructor is always (SqlConnection, SqlBulkCopyOptions, SqlTransaction?)
         object? bulkCopyOptions = MapBulkCopyOptions(options);
         // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); late-bound SqlClient bulk-copy API, null and unused when SqlClient is absent.
-        object? bulkCopy = Activator.CreateInstance(SqlBulkCopyType, connection, bulkCopyOptions, options.Transaction) ?? throw new InvalidOperationException("Failed to create SqlBulkCopy instance.");
+        object? bulkCopy = Activator.CreateInstance(SqlBulkCopyType, sqlConnection, bulkCopyOptions, options.Transaction) ?? throw new InvalidOperationException("Failed to create SqlBulkCopy instance.");
 
         try
         {

@@ -66,6 +66,24 @@ public class ImporterPathLanguageTests : IDisposable
     }
 
     [Fact]
+    public async Task TwoConfiguredSourcesSharingATableName_AreRejectedAsFlatFileOpenRejectsThem()
+    {
+        using SqliteConnection target = OpenTarget();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await FlatFileImporter.ImportAsync<InventoryItem>(
+                o =>
+                {
+                    o.Sources.Add(new CsvFileSource("inventory", Path.Combine(_dataDir, "inventory_a.csv"), typeof(InventoryItem)));
+                    o.Sources.Add(new CsvFileSource("inventory", Path.Combine(_dataDir, "inventory_b.csv"), typeof(InventoryItem)));
+                },
+                target,
+                new ImportOptions(createTableIfMissing: true)));
+
+        Assert.Contains("inventory", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AGlobPattern_ImportsEveryMatchingFile()
     {
         using SqliteConnection target = OpenTarget();

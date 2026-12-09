@@ -85,15 +85,26 @@ internal sealed class MySqlBulkCopyProvider : IBulkCopyProvider
             {
                 while (data.Read())
                 {
-                    var row = new object?[columnCount];
+                    // AUD-R41 F07: row arrays are reused across chunks; BindChunk copies each
+                    // value into a parameter before the slot is overwritten.
+                    var row = buffer[buffered] ??= new object?[columnCount];
                     for (int i = 0; i < columnCount; i++)
                         row[i] = data.GetValue(i);
-                    buffer[buffered++] = row;
+                    buffered++;
 
                     if (buffered == rowsPerChunk)
                     {
+                        bool firstChunk = fullChunkCommand is null;
                         fullChunkCommand ??= BuildChunkCommand(connection, transaction, schemaName, tableName, columnNames, rowsPerChunk, options);
                         BindChunk(fullChunkCommand, buffer, buffered, columnCount);
+
+                        // AUD-R41 F06: the full-chunk command is executed once per chunk, so it is
+                        // prepared once after its first bind, as BulkInsertLoop does.
+                        if (firstChunk)
+                        {
+                            try { fullChunkCommand.Prepare(); } catch { /* Best effort - not all providers support this */ }
+                        }
+
                         total += ExecuteAffectedRows(fullChunkCommand, buffered);
                         buffered = 0;
                     }
@@ -191,15 +202,25 @@ internal sealed class MySqlBulkCopyProvider : IBulkCopyProvider
             {
                 while (data.Read())
                 {
-                    var row = new object?[columnCount];
+                    // AUD-R41 F07: row arrays are reused across chunks; BindChunk copies each
+                    // value into a parameter before the slot is overwritten.
+                    var row = buffer[buffered] ??= new object?[columnCount];
                     for (int i = 0; i < columnCount; i++)
                         row[i] = data.GetValue(i);
-                    buffer[buffered++] = row;
+                    buffered++;
 
                     if (buffered == rowsPerChunk)
                     {
+                        bool firstChunk = fullChunkCommand is null;
                         fullChunkCommand ??= (DbCommand)BuildChunkCommand(connection, transaction, schemaName, tableName, columnNames, rowsPerChunk, options);
                         BindChunk(fullChunkCommand, buffer, buffered, columnCount);
+
+                        // AUD-R41 F06: see the sync CopyToServer.
+                        if (firstChunk)
+                        {
+                            try { fullChunkCommand.Prepare(); } catch { /* Best effort - not all providers support this */ }
+                        }
+
                         int affected = await fullChunkCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                         total += affected < 0 ? buffered : affected;
                         buffered = 0;

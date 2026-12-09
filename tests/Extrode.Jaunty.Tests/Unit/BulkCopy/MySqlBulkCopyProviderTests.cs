@@ -318,6 +318,69 @@ public class MySqlBulkCopyProviderTests
         Assert.Equal(7L, Convert.ToInt64(count.ExecuteScalar()));
     }
 
+    [Fact]
+    public void CopyToServer_PreparesTheReusedFullChunkCommandOnce()
+    {
+        using var inner = CreateSpyInnerConnection();
+        var connection = new SpyingDbConnection(inner);
+        using var reader = new IntSequenceReader(rowCount: 7);
+
+        new MySqlBulkCopyProvider().CopyToServer(connection, null, "widgets", reader, new BulkCopyOptions { BatchSize = 3 });
+
+        Assert.Equal(1, connection.CreatedCommands[0].PrepareCount);
+        Assert.Equal(0, connection.CreatedCommands[1].PrepareCount);
+    }
+
+    [Fact]
+    public async Task CopyToServerAsync_PreparesTheReusedFullChunkCommandOnce()
+    {
+        using var inner = CreateSpyInnerConnection();
+        var connection = new SpyingDbConnection(inner);
+        using var reader = new IntSequenceReader(rowCount: 7);
+
+        await new MySqlBulkCopyProvider().CopyToServerAsync(
+            connection, null, "widgets", reader, new BulkCopyOptions { BatchSize = 3 }, CancellationToken.None);
+
+        Assert.Equal(1, connection.CreatedCommands[0].PrepareCount);
+        Assert.Equal(0, connection.CreatedCommands[1].PrepareCount);
+    }
+
+    [Fact]
+    public void CopyToServer_ReusedRowBuffers_InsertEveryRowsOwnValue()
+    {
+        using var inner = CreateSpyInnerConnection();
+        var connection = new SpyingDbConnection(inner);
+        using var reader = new IntSequenceReader(rowCount: 7);
+
+        new MySqlBulkCopyProvider().CopyToServer(connection, null, "widgets", reader, new BulkCopyOptions { BatchSize = 3 });
+
+        Assert.Equal(new long[] { 0, 1, 2, 3, 4, 5, 6 }, ReadValues(inner));
+    }
+
+    [Fact]
+    public async Task CopyToServerAsync_ReusedRowBuffers_InsertEveryRowsOwnValue()
+    {
+        using var inner = CreateSpyInnerConnection();
+        var connection = new SpyingDbConnection(inner);
+        using var reader = new IntSequenceReader(rowCount: 7);
+
+        await new MySqlBulkCopyProvider().CopyToServerAsync(
+            connection, null, "widgets", reader, new BulkCopyOptions { BatchSize = 3 }, CancellationToken.None);
+
+        Assert.Equal(new long[] { 0, 1, 2, 3, 4, 5, 6 }, ReadValues(inner));
+    }
+
+    private static List<long> ReadValues(SQLiteConnection connection)
+    {
+        using var select = connection.CreateCommand();
+        select.CommandText = "SELECT value FROM widgets ORDER BY rowid";
+        using var rows = select.ExecuteReader();
+        var values = new List<long>();
+        while (rows.Read())
+            values.Add(rows.GetInt64(0));
+        return values;
+    }
+
     /// <summary>
     /// An open, real in-memory SQLite connection pre-loaded with the "widgets" table, for
     /// <see cref="SpyingDbConnection"/> to wrap. SQLite accepts the provider's backtick-quoted
@@ -461,7 +524,14 @@ internal sealed class SpyingDbCommand : DbCommand
     public override int ExecuteNonQuery() => _inner.ExecuteNonQuery();
     public override Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken) => _inner.ExecuteNonQueryAsync(cancellationToken);
     public override object? ExecuteScalar() => _inner.ExecuteScalar();
-    public override void Prepare() => _inner.Prepare();
+    public int PrepareCount { get; private set; }
+
+    public override void Prepare()
+    {
+        PrepareCount++;
+        _inner.Prepare();
+    }
+
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => _inner.ExecuteReader(behavior);
 
     protected override void Dispose(bool disposing)
