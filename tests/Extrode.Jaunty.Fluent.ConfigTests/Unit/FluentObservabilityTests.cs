@@ -36,6 +36,7 @@ public class FluentObservabilityTests : IClassFixture<FluentDatabaseFixture>, ID
     private readonly FluentDatabaseFixture _fixture;
     private readonly CountingInterceptor _interceptor = new();
     private readonly List<string> _logged = [];
+    private readonly List<object?> _loggedParameters = [];
 
     public FluentObservabilityTests(FluentDatabaseFixture fixture)
     {
@@ -43,7 +44,11 @@ public class FluentObservabilityTests : IClassFixture<FluentDatabaseFixture>, ID
 
         JauntyConfig.ClearInterceptors();
         JauntyConfig.AddInterceptor(_interceptor);
-        JauntyConfig.Logger = (sql, _) => _logged.Add(sql);
+        JauntyConfig.Logger = (sql, parameters) =>
+        {
+            _logged.Add(sql);
+            _loggedParameters.Add(parameters);
+        };
     }
 
     public void Dispose()
@@ -58,11 +63,13 @@ public class FluentObservabilityTests : IClassFixture<FluentDatabaseFixture>, ID
         public int Executing { get; private set; }
         public int Executed { get; private set; }
         public string? LastSql { get; private set; }
+        public object? LastParameters { get; private set; }
 
         public ValueTask OnCommandExecutingAsync(CommandContext context, CancellationToken cancellationToken)
         {
             Executing++;
             LastSql = context.CommandText;
+            LastParameters = context.Parameters;
             return default;
         }
 
@@ -271,5 +278,85 @@ public class FluentObservabilityTests : IClassFixture<FluentDatabaseFixture>, ID
             .SelectBoth();
 
         Assert.NotEmpty(_logged);
+    }
+
+    private void AssertInterceptorAndLoggerSawTheSameParameters()
+    {
+        Assert.NotNull(_interceptor.LastParameters);
+        Assert.Same(_interceptor.LastParameters, Assert.Single(_loggedParameters));
+    }
+
+    [Fact]
+    public void ThreeTableSelectAllDescribesItsParametersOnce()
+    {
+        _ = Connection.From<Product>()
+            .InnerJoin<Category>()
+            .On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>()
+            .On(p => p.SupplierId, s => s.SupplierId)
+            .Where((p, c, s) => p.ProductId > 0)
+            .SelectAll();
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task ThreeTableSelectAllAsyncDescribesItsParametersOnce()
+    {
+        _ = await Connection.From<Product>()
+            .InnerJoin<Category>()
+            .On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>()
+            .On(p => p.SupplierId, s => s.SupplierId)
+            .Where((p, c, s) => p.ProductId > 0)
+            .SelectAllAsync(TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void FourTableSelectAllDescribesItsParametersOnce()
+    {
+        _ = Connection.From<Product>()
+            .InnerJoin<Category>().On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>().On(p => p.SupplierId, s => s.SupplierId)
+            .LeftJoin<Product, Category, Supplier, Order>().On("orders.order_id > 0")
+            .Where((p, c, s, o) => p.ProductId > 0)
+            .SelectAll();
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task FourTableSelectAllAsyncDescribesItsParametersOnce()
+    {
+        _ = await Connection.From<Product>()
+            .InnerJoin<Category>().On(p => p.CategoryId, c => c.CategoryId)
+            .InnerJoin<Supplier>().On(p => p.SupplierId, s => s.SupplierId)
+            .LeftJoin<Product, Category, Supplier, Order>().On("orders.order_id > 0")
+            .Where((p, c, s, o) => p.ProductId > 0)
+            .SelectAllAsync(TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public void InsertDescribesItsParametersOnce()
+    {
+        _ = Connection.Into<Product>()
+            .Value(p => p.ProductName, "observability-describe-once")
+            .Insert();
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
+    }
+
+    [Fact]
+    public async Task InsertAsyncDescribesItsParametersOnce()
+    {
+        _ = await Connection.Into<Product>()
+            .Value(p => p.ProductName, "observability-describe-once-async")
+            .InsertAsync(TestContext.Current.CancellationToken);
+
+        AssertInterceptorAndLoggerSawTheSameParameters();
     }
 }

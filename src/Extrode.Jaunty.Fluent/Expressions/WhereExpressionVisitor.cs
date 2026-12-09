@@ -76,19 +76,7 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
             ?? throw new ArgumentNullException("value", $"'{node.Method.Name}' was given a null search value, which string.{node.Method.Name} rejects.");
 
     private string GetParameterName(string baseName)
-    {
-        var prefix = _dialect.ParameterPrefix;
-        if (_parameterCounts.TryGetValue(baseName, out int count))
-        {
-            _parameterCounts[baseName] = count + 1;
-            return $"{prefix}{baseName}{count + 1}";
-        }
-        else
-        {
-            _parameterCounts[baseName] = 1;
-            return $"{prefix}{baseName}";
-        }
-    }
+        => ParameterNameAllocator.Next(_parameterCounts, _dialect.ParameterPrefix, baseName);
 
     protected override Expression VisitBinary(BinaryExpression node)
     {
@@ -374,18 +362,35 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
                     _dialect,
                     _dialect.GetType().Name);
 
-                _sql.Append(escapedColumn);
-                _sql.Append(" IN (");
+                // A null element is not bound: col IN (..., NULL) never matches a NULL column, but
+                // C# Contains does, so it becomes OR col IS NULL like the == null case above.
+                var inList = new StringBuilder();
+                bool containsNull = false;
                 int valueIndex = 0;
                 foreach (object? value in (System.Collections.IEnumerable?)buffered ?? enumerable)
                 {
-                    if (valueIndex > 0) _sql.Append(", ");
+                    if (value is null)
+                    {
+                        containsNull = true;
+                        continue;
+                    }
+
+                    if (valueIndex > 0) inList.Append(", ");
                     var paramName = GetParameterName($"{columnName}_{valueIndex}");
-                    _sql.Append(paramName);
+                    inList.Append(paramName);
                     _parameters.Add((paramName, value));
                     valueIndex++;
                 }
-                _sql.Append(')');
+
+                if (valueIndex == 0)
+                {
+                    _sql.Append(escapedColumn).Append(" IS NULL");
+                    return node;
+                }
+
+                if (containsNull) _sql.Append('(');
+                _sql.Append(escapedColumn).Append(" IN (").Append(inList).Append(')');
+                if (containsNull) _sql.Append(" OR ").Append(escapedColumn).Append(" IS NULL)");
                 return node;
             }
         }
@@ -944,6 +949,7 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
     // which is what the old code did too.
     private string GetEscapedColumnName(MemberExpression member)
     {
+        member = ColumnReference.UnwrapNullableValue(member);
         RequireDirectColumnReference(member);
         return FluentMetadataCache.GetForDialect<T>(_dialect).GetColumnName(member.Member.Name);
     }
@@ -969,7 +975,7 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
     // The unescaped name, for the two places a column reference feeds a generated parameter name
     // rather than SQL text. Same lookup, same cache - no linear scan.
     private string GetRawColumnName(MemberExpression member) =>
-        FluentMetadataCache.GetForDialect<T>(_dialect).GetRawColumnName(member.Member.Name);
+        FluentMetadataCache.GetForDialect<T>(_dialect).GetRawColumnName(ColumnReference.UnwrapNullableValue(member).Member.Name);
 
     // AUD-R25: this was one of eight byte-identical private copies. Kept as a one-line forwarder
     // rather than rewriting every call site, so the shared implementation - including its

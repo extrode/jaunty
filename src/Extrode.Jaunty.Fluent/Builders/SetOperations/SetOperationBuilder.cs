@@ -664,7 +664,13 @@ internal sealed class SetOperationBuilder<T> : ISetOperationClause<T>, ISetOpera
         // LIMIT/OFFSET
         if (_skip.HasValue || _take.HasValue)
         {
-            var baseSql = sb.ToString();
+            // Unordered paging makes SQL Server's GetPagingSql append ORDER BY (SELECT NULL), which
+            // a UNION/INTERSECT/EXCEPT statement rejects (Msg 104: ORDER BY items must appear in the
+            // select list). Paging a derived table of the compound keeps the statement valid there
+            // and means the same rows on every other dialect.
+            var baseSql = _orderByColumns.Count > 0
+                ? sb.ToString()
+                : $"SELECT * FROM ({sb}) {_dialect.EscapeTableName(null, "jaunty_set")}";
             return _dialect.GetPagingSql(baseSql, _skip ?? 0, _take ?? int.MaxValue);
         }
 

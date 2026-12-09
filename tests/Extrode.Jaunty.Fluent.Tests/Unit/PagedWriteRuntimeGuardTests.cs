@@ -95,6 +95,37 @@ public class PagedWriteRuntimeGuardTests : IDisposable
     }
 
     [Fact]
+    public void HiddenPagedWriteMembers_ThrowTheSameExceptionAsTheRuntimeGuard()
+    {
+        int before = ProductCount();
+        object paged = _db.Connection.From<Product>().Take(1);
+
+        var hidden = typeof(IPagedClause<Product>).GetMethods()
+            .Concat(typeof(IPagedWhereClause<Product>).GetMethods())
+            .Where(m => m.GetCustomAttributes(typeof(ObsoleteAttribute), false).Length > 0)
+            .ToList();
+
+        Assert.Equal(11, hidden.Count);
+
+        foreach (var method in hidden)
+        {
+            var target = method.IsGenericMethodDefinition ? method.MakeGenericMethod(typeof(string)) : method;
+            object?[] args = target.GetParameters()
+                .Select(p => p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null)
+                .ToArray();
+
+            var ex = Assert.Throws<System.Reflection.TargetInvocationException>(() => target.Invoke(paged, args));
+
+            var inner = Assert.IsType<InvalidOperationException>(ex.InnerException);
+            string statement = method.Name.StartsWith("Set", StringComparison.Ordinal) ? "UPDATE" : "DELETE";
+            Assert.StartsWith($"Take/Skip are not carried into {statement}", inner.Message);
+            Assert.Contains("by key in one transaction", inner.Message);
+        }
+
+        Assert.Equal(before, ProductCount());
+    }
+
+    [Fact]
     public void DeleteWithoutPaging_StillDeletes()
     {
         int before = ProductCount();

@@ -14,11 +14,6 @@ namespace Extrode.Jaunty.Fluent;
 internal sealed partial class QueryBuilder<T> : IPagedClause<T>, IPagedWhereClause<T>, IPagedDistinctClause<T>
     where T : new()
 {
-    private static NotSupportedException PagedWrite(string member) => new(
-        $"{member} is not available after Take/Skip: the paging is not carried into the statement, " +
-        "so it would affect every matching row rather than the paged subset. This is a compile " +
-        "error in C#; reaching it means the interface was invoked dynamically or by reflection.");
-
     IPagedDistinctClause<T> IPagedClause<T>.Distinct()
     {
         Distinct();
@@ -171,37 +166,37 @@ internal sealed partial class QueryBuilder<T> : IPagedClause<T>, IPagedWhereClau
 
 #pragma warning disable CS0618
     int IPagedClause<T>.DeleteAll()
-        => throw PagedWrite("DeleteAll");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     int IPagedClause<T>.DeleteAll(CommandOptions options)
-        => throw PagedWrite("DeleteAll");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     Task<int> IPagedClause<T>.DeleteAllAsync(CancellationToken cancellationToken)
-        => throw PagedWrite("DeleteAllAsync");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     Task<int> IPagedClause<T>.DeleteAllAsync(CommandOptions options, CancellationToken cancellationToken)
-        => throw PagedWrite("DeleteAllAsync");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     ISetClause<T> IPagedClause<T>.Set<TValue>(Expression<Func<T, TValue>> selector, TValue value)
-        => throw PagedWrite("Set");
+        => throw PagedWriteException("UPDATE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     ISetClause<T> IPagedClause<T>.Set(string column, object? value)
-        => throw PagedWrite("Set");
+        => throw PagedWriteException("UPDATE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     ISetClause<T> IPagedClause<T>.Set(object values)
-        => throw PagedWrite("Set");
+        => throw PagedWriteException("UPDATE");
 #pragma warning restore CS0618
 
     IPagedWhereClause<T> IPagedWhereClause<T>.And(string column, object? value)
@@ -350,22 +345,22 @@ internal sealed partial class QueryBuilder<T> : IPagedClause<T>, IPagedWhereClau
 
 #pragma warning disable CS0618
     int IPagedWhereClause<T>.Delete()
-        => throw PagedWrite("Delete");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     int IPagedWhereClause<T>.Delete(CommandOptions options)
-        => throw PagedWrite("Delete");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     Task<int> IPagedWhereClause<T>.DeleteAsync(CancellationToken cancellationToken)
-        => throw PagedWrite("DeleteAsync");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 #pragma warning disable CS0618
     Task<int> IPagedWhereClause<T>.DeleteAsync(CommandOptions options, CancellationToken cancellationToken)
-        => throw PagedWrite("DeleteAsync");
+        => throw PagedWriteException("DELETE");
 #pragma warning restore CS0618
 
 }

@@ -742,14 +742,19 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
     private void ThrowIfPagedWrite(string statement)
     {
         if (_take.HasValue || _skip.HasValue)
-        {
-            throw new InvalidOperationException(
-                $"Take/Skip are not carried into {statement}: SQL has no portable {statement} ... LIMIT, " +
-                "so it would affect every matching row rather than the paged subset. Select the keys of " +
-                $"the rows you want, then {(statement == "DELETE" ? "delete" : "update")} them by key in one " +
-                "transaction (see 'Writes after Take or Skip' in docs/01-api-reference/fluent-api.md).");
-        }
+            throw PagedWriteException(statement);
     }
+
+    /// <summary>
+    /// The one exception every write reached after <c>Take</c>/<c>Skip</c> throws, whether it came
+    /// through an upcast (<see cref="ThrowIfPagedWrite"/>) or through a hidden member of the paged
+    /// interfaces invoked dynamically, so a caller catching one route catches both.
+    /// </summary>
+    private static InvalidOperationException PagedWriteException(string statement) => new(
+        $"Take/Skip are not carried into {statement}: SQL has no portable {statement} ... LIMIT, " +
+        "so it would affect every matching row rather than the paged subset. Select the keys of " +
+        $"the rows you want, then {(statement == "DELETE" ? "delete" : "update")} them by key in one " +
+        "transaction (see 'Writes after Take or Skip' in docs/01-api-reference/fluent-api.md).");
 
     #endregion
 
@@ -820,7 +825,10 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
     private string BuildSelectSqlTaking(int take, string[] columns)
     {
         int? original = _take;
-        _take = take;
+
+        // A smaller Take the caller already set still applies: Take(1).SelectSingle() reads one row,
+        // as LINQ's Take(1).Single() does, and Take(0).SelectFirstOrDefault() reads none.
+        _take = original.HasValue ? Math.Min(original.Value, take) : take;
 
         try
         {
@@ -2376,7 +2384,12 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
             if (wasClosed)
                 await dbConnection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
+#if NET8_0_OR_GREATER
+            DbCommand command = dbConnection.CreateCommand();
+            await using var commandDisposer = command.ConfigureAwait(false);
+#else
             using DbCommand command = dbConnection.CreateCommand();
+#endif
             command.CommandText = sql;
 
             if (options.Transaction is not null)
@@ -2393,8 +2406,13 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
         }
         finally
         {
+            // Same as InsertBuilder.ExecuteInsertAsync (AUD-R35-178): an async operation awaits the close.
             if (wasClosed && dbConnection.State != System.Data.ConnectionState.Closed)
-                dbConnection.Close();
+#if NET8_0_OR_GREATER
+                await dbConnection.CloseAsync().ConfigureAwait(false);
+#else
+                await Task.Run(() => dbConnection.Close()).ConfigureAwait(false);
+#endif
         }
     }
 
