@@ -161,6 +161,10 @@ session, silently so when a same-named table exists elsewhere.
 process holding its own connection. It has attached nothing, so it can reach only the file it was
 given: your `temp` tables and your ATTACHed databases do not exist for it.
 
+The CLI path needs `sqlite3` 3.32.0 or later on `PATH` (for `.import --skip`), and 3.38.0 or later
+for a schema-qualified table name (`.import --schema`). An older CLI fails the import with an
+`InvalidOperationException` instead of importing nothing.
+
 Jaunty checks the target against your connection before choosing a path, and imports through
 prepared statements instead whenever the CLI would reach a different table. The check covers the
 unqualified case too, because a bare name is where the two disagree most quietly:

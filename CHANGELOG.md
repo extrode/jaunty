@@ -34,6 +34,7 @@ default lives in `src/Directory.Build.props`.
 - Async batch and bulk paths call `PrepareAsync` on net8.0+; a diagnostic subscriber that throws on "executing" no longer stops the command; an out-of-range `TimeSpan` read into `TimeOnly` names the valid range.
 - A cancelled `ImportCsv` through a package-manager `sqlite3` shim (Chocolatey, Scoop) stops at once on net8.0+: the whole CLI process tree is killed.
 - The `dotnet-jaunty` tool stays on Microsoft.Data.SqlClient 7.1.1 for net10.0: 8.0.0 fails its NativeAOT publish with IL2026 errors inside SqlClient.
+- `ImportCsv` through a sqlite3 CLI older than 3.32.0 throws instead of reporting every row imported: the old CLI rejected `.import --skip 1`, imported nothing and exited 0.
 - Scaffolding: the duplicate-class-name error gives advice that can resolve it.
 - XML docs and API reference examples corrected across `Query*`, `BulkInsert*`, `Insert*`, `TypeHandler`, `ISqlDialect.GenerateLength` and configuration.
 
