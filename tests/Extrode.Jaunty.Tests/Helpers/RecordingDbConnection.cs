@@ -48,7 +48,6 @@ public sealed class RecordingDbConnection : DbConnection
     /// </summary>
     public List<(string CommandText, int CommandTimeout)> Executed { get; } = [];
 
-    /// <summary>Runs after each async non-query command has completed.</summary>
     public Action? AfterExecuteNonQueryAsync { get; set; }
 
     internal void Record(RecordingDbCommand command)
