@@ -35,6 +35,15 @@ default lives in `src/Directory.Build.props`.
 - Reflection extension: an exception thrown by a configured resolver or mapper surfaces as itself, not wrapped in `TargetInvocationException`.
 - Scaffolding: a column whose name differs from its property only in case gets `[Column("...")]`; SQLite foreign-key names come from the constraint id, so a composite key's columns share one name.
 
+- `ExecuteBatch[Async]` and `BulkDelete[Async]` return -1 when a statement reports no row count (`SET NOCOUNT ON`, DDL); a negative count was added into the total.
+- `BulkInsert[Async]` reports the rows sent on every route when the provider returns -1, not only on native bulk copy.
+- A dictionary of parameters with two keys differing only in case throws `ArgumentException`, as the object form does, even when one key matches the placeholder exactly.
+- A null stored-procedure name throws `ArgumentNullException` on netstandard2.0, as on net8.0+.
+- Fluent: a set operation added after `Take`/`Skip` on a set-operation chain throws; a `Where` value operand that references an entity column (arithmetic, string-method argument, collection `Contains`) throws `NotSupportedException`; generated parameter names are unique case-insensitively.
+- Logging: when `LogParameters` is off, or the command binds a sensitive parameter, a failed command's entry carries the exception type instead of its message and attaches no exception object.
+- Sensitive-parameter masking matches a word with or without a plural `s` (`Credentials` masks `UserCredential`, `ApiKey` masks `ApiKeys`).
+- Scaffolding: SQLite declared types containing `INT` (`UNSIGNED BIG INT`, `INT4`) map to `long`; singularization handles `Menus`, `Taxis`, `APIs`-style plurals.
+
 ### Fixed
 
 - Sensitive-parameter masking catches numbered names (`Password1`, `ApiKey1`) and prefixed configured names (`@Pin`).
@@ -70,6 +79,16 @@ default lives in `src/Directory.Build.props`.
 - Fluent: struct entities in two- to four-table `SelectAll` keep their column values; `GroupBy` after `From<T>(alias)` declares the alias, so a correlated `WhereExists` stays bound; netstandard2.0 async joined selects close the connection off the calling thread.
 - Source generator: an `IDataReader?`-annotated hand-written overload matches the generated signature; a parameter type nested in an open generic type is reported (JAUNTYGEN003) instead of rooted.
 - XML docs: `Sql.Length`, `ISqlDialect` escape character, `CommandContext.Parameters` masking default, `JauntyConfig.Configure` handler equality, `FlatFileOptions.AddXxx` table-name order, `MultiEntityMapperCore` remarks.
+
+- Fluent raw-binding paths (`ParameterCollection`, joined and grouped builders) apply type handlers and `EnumStorage`; a captured bool in `HAVING` renders `1 = 1`/`1 = 0`.
+- Single-row CRUD placeholders are sanitised like multi-row ones, so a column such as `price$usd` works on PostgreSQL.
+- PostgreSQL native bulk copy converts integer and enum values to the destination column's numeric type, so an `int` property into a `BIGINT` column no longer fails; fractional values into integer columns are not rounded.
+- Reflection read paths assign type-handler and string-stored enum values through a compiled delegate instead of `PropertyInfo.SetValue`.
+- `ImportCsvAsync` into PostgreSQL accepts `CopyImportFactoryAsync` alone.
+- DuckDB: a failed re-registration keeps the promoted table and its unsaved changes.
+- Source generator: a `protected internal` parameters type is rooted instead of reported (JAUNTYGEN003); the diagnostic no longer holds its syntax tree in the cache.
+- Scaffolding: a class-name collision across schemas names the schemas and points at `IncludeSchemas`.
+- XML docs: MySQL upsert affected-row count, partial-reader NULL exceptions, `Sql.Trim`, `IPagedClause` crefs, `UseNativeBulkCopy` providers; stored-procedures reference lists the options-free overloads.
 
 ## [1.0.0-rc.5] - 2026-10-30
 

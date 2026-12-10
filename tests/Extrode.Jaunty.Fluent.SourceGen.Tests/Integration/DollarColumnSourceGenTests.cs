@@ -67,7 +67,7 @@ public sealed class DollarColumnSourceGenTests : IDisposable
         }
 
         Assert.Contains("@" + PlaceholderName.For("price$usd"), sql.InsertSql);
-        Assert.Contains("\"row$id\" = @" + PlaceholderName.For("row$id"), sql.SelectByIdSql);
+        Assert.Contains("row$id = @" + PlaceholderName.For("row$id"), sql.SelectByIdSql);
     }
 
     [Fact]
