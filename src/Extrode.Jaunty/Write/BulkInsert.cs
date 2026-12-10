@@ -21,9 +21,10 @@ public static partial class Jaunty
     /// <param name="connection">The database connection to execute the bulk insert against.</param>
     /// <param name="entities">The collection of entities to insert. Must not contain <see langword="null"/> entries.</param>
     /// <returns>
-    /// The number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// The number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -90,9 +91,10 @@ public static partial class Jaunty
     /// <see cref="CommandOptions.WithTimeout(int)"/> for command timeout.
     /// </param>
     /// <returns>
-    /// The number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// The number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// See <see cref="BulkInsert{T}(IDbConnection, IEnumerable{T})"/> for the identity-population
@@ -132,9 +134,10 @@ public static partial class Jaunty
     /// <param name="connection">The database connection to execute the bulk insert against.</param>
     /// <param name="entities">The collection of entities to insert. Must not contain <see langword="null"/> entries.</param>
     /// <returns>
-    /// The number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// The number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -198,9 +201,10 @@ public static partial class Jaunty
     /// <see cref="CommandOptions.WithTimeout(int)"/> for command timeout.
     /// </param>
     /// <returns>
-    /// The number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// The number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -528,7 +532,10 @@ public static partial class Jaunty
                 }
             }
 
-            totalInserted += command.ExecuteNonQuery();
+            // AUD-R43 F60-3/F60-4: a provider returns -1 under SET NOCOUNT ON. A statement that did
+            // not throw inserted every row it carried, so count those - the native path's rule.
+            int inserted = command.ExecuteNonQuery();
+            totalInserted += inserted >= 0 ? inserted : batchSize;
             offset += batchSize;
         }
 
@@ -577,7 +584,12 @@ public static partial class Jaunty
     internal static int ExecuteInsertAndSetId<T>(IDbCommand command, T entity, Action<T, long>? idSetter)
     {
         if (idSetter is null)
-            return command.ExecuteNonQuery();
+        {
+            // AUD-R43 F60-3/F60-4: -1 under SET NOCOUNT ON. The statement did not throw, so its one
+            // row was inserted - the native path's rule.
+            int inserted = command.ExecuteNonQuery();
+            return inserted >= 0 ? inserted : 1;
+        }
 
         object? result = command.ExecuteScalar();
 

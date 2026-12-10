@@ -92,4 +92,52 @@ public sealed class BulkUnreportedCountTests : IDisposable
 
         Assert.Equal(2, await _connection.BulkDeleteAsync(Widgets(3)));
     }
+
+    [Fact]
+    public void BulkInsert_MultiRowStatementUnreported_CountsItsRows()
+    {
+        Returning(-1);
+
+        Assert.Equal(3, _connection.BulkInsert(Widgets(3)));
+    }
+
+    [Fact]
+    public void BulkInsert_SingleRowStatementUnreported_CountsOne()
+    {
+        Returning(-1);
+
+        Assert.Equal(1, _connection.BulkInsert(Widgets(1)));
+    }
+
+    [Fact]
+    public void BulkInsert_MultiRowStatementReported_ReturnsTheProviderCount()
+    {
+        Returning(2);
+
+        Assert.Equal(2, _connection.BulkInsert(Widgets(3)));
+    }
+
+    [Fact]
+    public async Task BulkInsertAsync_MultiRowStatementUnreported_CountsItsRows()
+    {
+        Returning(-1);
+
+        Assert.Equal(3, await _connection.BulkInsertAsync(Widgets(3)));
+    }
+
+    [Fact]
+    public async Task BulkInsertAsync_SingleRowStatementUnreported_CountsOne()
+    {
+        Returning(-1);
+
+        Assert.Equal(1, await _connection.BulkInsertAsync(Widgets(1)));
+    }
+
+    [Fact]
+    public async Task BulkInsertAsync_MultiRowStatementReported_ReturnsTheProviderCount()
+    {
+        Returning(2);
+
+        Assert.Equal(2, await _connection.BulkInsertAsync(Widgets(3)));
+    }
 }
