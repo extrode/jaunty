@@ -66,6 +66,7 @@ default lives in `src/Directory.Build.props`.
 - SQL Server bulk copy looks through wrapped transactions to the `SqlTransaction` underneath.
 - `UpsertAsync` in its own transaction no longer reports a committed write as cancelled when the token fires after the statement ran.
 - DuckDB: `Contains` with `EqualityComparer<T>.Default` of a non-string `T` translates instead of throwing; remote write-back loads its extension explicitly.
+- `ImportCsvAsync` into PostgreSQL opens the `COPY` asynchronously and stops if its token fires while opening; `JauntyConfigBuilder.CopyImportFactoryAsync` is the new async hook, which `UseNpgsqlCopy()` sets alongside the sync factory.
 - Fluent: struct entities in two- to four-table `SelectAll` keep their column values; `GroupBy` after `From<T>(alias)` declares the alias, so a correlated `WhereExists` stays bound; netstandard2.0 async joined selects close the connection off the calling thread.
 - Source generator: an `IDataReader?`-annotated hand-written overload matches the generated signature; a parameter type nested in an open generic type is reported (JAUNTYGEN003) instead of rooted.
 - XML docs: `Sql.Length`, `ISqlDialect` escape character, `CommandContext.Parameters` masking default, `JauntyConfig.Configure` handler equality, `FlatFileOptions.AddXxx` table-name order, `MultiEntityMapperCore` remarks.
