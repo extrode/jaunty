@@ -518,7 +518,7 @@ public sealed class SQLiteSchemaReader : ISchemaReader
         string tableName,
         CancellationToken cancellationToken)
     {
-        var rows = new List<(int Seq, string ReferencedTable, string FromColumn, string? ToColumn)>();
+        var rows = new List<(int Id, int Seq, string ReferencedTable, string FromColumn, string? ToColumn)>();
 
         using (DbCommand cmd = connection.CreateCommand())
         {
@@ -529,6 +529,7 @@ public sealed class SQLiteSchemaReader : ISchemaReader
             {
                 // PRAGMA foreign_key_list returns: id, seq, table, from, to, on_update, on_delete, match
                 rows.Add((
+                    reader.GetInt32(0),
                     reader.GetInt32(1),
                     reader.GetString(2),
                     reader.GetString(3),
@@ -541,8 +542,10 @@ public sealed class SQLiteSchemaReader : ISchemaReader
         // parent column issues no extra queries at all.
         Dictionary<string, List<string>>? parentKeys = null;
 
+        Dictionary<int, string> constraintNames = NameForeignKeyConstraints(tableName, rows);
+
         var foreignKeys = new List<ForeignKeyInfo>(rows.Count);
-        foreach ((int seq, string referencedTable, string fromColumn, string? toColumn) in rows)
+        foreach ((int id, int seq, string referencedTable, string fromColumn, string? toColumn) in rows)
         {
             var referencedColumn = toColumn;
 
@@ -569,7 +572,7 @@ public sealed class SQLiteSchemaReader : ISchemaReader
 
             foreignKeys.Add(new ForeignKeyInfo
             {
-                ConstraintName = $"fk_{tableName}_{fromColumn}",
+                ConstraintName = constraintNames[id],
                 ForeignKeyColumn = fromColumn,
                 ReferencedSchema = null,
                 ReferencedTable = referencedTable,
@@ -578,6 +581,45 @@ public sealed class SQLiteSchemaReader : ISchemaReader
         }
 
         return foreignKeys;
+    }
+
+    /// <summary>
+    /// Names each foreign-key constraint (PRAGMA <c>id</c>) of <paramref name="tableName"/>.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R42 F19: SQLite keeps no constraint names, and each row used to be named after its own
+    /// child column, so a composite key's columns came back under different names and two keys on
+    /// one column under the same name - unlike the other readers, where <c>ConstraintName</c> is
+    /// what groups a composite key. Now every column of one constraint shares one name,
+    /// <c>fk_{table}_{col1}[_{col2}...]</c> in <c>seq</c> order, and a second constraint that
+    /// would get a name already taken gets its <c>id</c> appended.
+    /// </remarks>
+    private static Dictionary<int, string> NameForeignKeyConstraints(
+        string tableName,
+        List<(int Id, int Seq, string ReferencedTable, string FromColumn, string? ToColumn)> rows)
+    {
+        var columnsById = new SortedDictionary<int, SortedList<int, string>>();
+        foreach ((int id, int seq, _, string fromColumn, _) in rows)
+        {
+            if (!columnsById.TryGetValue(id, out SortedList<int, string>? columns))
+                columnsById[id] = columns = new SortedList<int, string>();
+            columns[seq] = fromColumn;
+        }
+
+        var names = new Dictionary<int, string>();
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<int, SortedList<int, string>> constraint in columnsById.Reverse())
+        {
+            string name = $"fk_{tableName}_{string.Join("_", constraint.Value.Values)}";
+            if (!taken.Add(name))
+            {
+                name = $"{name}_{constraint.Key}";
+                taken.Add(name);
+            }
+            names[constraint.Key] = name;
+        }
+
+        return names;
     }
 
     /// <summary>

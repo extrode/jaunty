@@ -424,7 +424,7 @@ public partial class JauntyGenerator : IIncrementalGenerator
                 }
 
                 if (method.Parameters.Length != 2
-                    || method.Parameters[0].Type.ToDisplayString() != "System.Data.IDbCommand"
+                    || method.Parameters[0].Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString() != "System.Data.IDbCommand"
                     || !SymbolEqualityComparer.Default.Equals(method.Parameters[1].Type, symbol))
                 {
                     continue;
@@ -938,7 +938,8 @@ public partial class JauntyGenerator : IIncrementalGenerator
 
         for (int i = 0; i < generated.Length; i++)
         {
-            if (method.Parameters[i].Type.ToDisplayString() != generated[i])
+            // AUD-R42 F20: strip nullability so IDataReader? matches the generated IDataReader signature.
+            if (method.Parameters[i].Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString() != generated[i])
                 return true;
         }
 

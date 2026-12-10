@@ -31,7 +31,7 @@ public sealed partial class DuckDb
 
         var columnName = ExpressionTranslator.ResolveColumnName(column);
 
-        var setParam = new DuckDBParameter { Value = value ?? DBNull.Value };
+        var setParam = new DuckDBParameter { Value = ExpressionTranslator.ToStoredSetValue(column, value) ?? DBNull.Value };
         (string whereSql, List<DuckDBParameter> whereParams) = ExpressionTranslator.Translate<T>(predicate, paramOffset: 1);
 
         // AUD-R41 F15: promoted only once the column and predicate have translated, so a rejected

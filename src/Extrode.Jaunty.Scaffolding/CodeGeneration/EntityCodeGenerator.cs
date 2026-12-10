@@ -183,8 +183,11 @@ public sealed class EntityCodeGenerator : ICodeGenerator
         // match; it cannot be a preference about names the generator itself changed.
         bool wasDisambiguated = !string.Equals(propertyName, GetPropertyName(column.ColumnName), StringComparison.Ordinal);
 
+        // AUD-R42 F18: compared case-sensitively. A PostgreSQL column "user" scaffolds to User, and
+        // without [Column("user")] the mapped name is "User", which the dialect quotes (it is a
+        // keyword) - and a quoted identifier is case-sensitive there, so every query missed it.
         if ((options.GenerateColumnAttribute || wasDisambiguated) &&
-            !column.ColumnName.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+            !column.ColumnName.Equals(propertyName, StringComparison.Ordinal))
         {
             attrs.Add($"[global::Extrode.Jaunty.Attributes.Column(\"{EscapeStringLiteral(column.ColumnName)}\")]");
         }

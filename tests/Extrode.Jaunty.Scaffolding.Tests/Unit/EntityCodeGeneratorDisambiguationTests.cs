@@ -89,6 +89,26 @@ public class EntityCodeGeneratorDisambiguationTests
         Assert.DoesNotContain("Extrode.Jaunty.Attributes.Column", code, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("user", "User")]
+    [InlineData("order", "Order")]
+    [InlineData("limit", "Limit")]
+    public void AColumnDifferingFromItsPropertyOnlyInCaseGetsTheAttribute(string column, string property)
+    {
+        string code = Generate("things", [column], generateColumnAttribute: true);
+
+        Assert.Contains($"public string? {property}", code, StringComparison.Ordinal);
+        Assert.Contains($"[global::Extrode.Jaunty.Attributes.Column(\"{column}\")]", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AColumnMatchingItsPropertyExactlyGetsNoAttribute()
+    {
+        string code = Generate("things", ["Name"], generateColumnAttribute: true);
+
+        Assert.DoesNotContain("Extrode.Jaunty.Attributes.Column", code, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AnUnrenamedPropertyGetsTheAttributeWhenTheOptionIsOn()
     {

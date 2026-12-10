@@ -57,6 +57,32 @@ public class SQLiteSchemaReaderDetailTests : IDisposable
     }
 
     [Fact]
+    public async Task ACompositeForeignKey_SharesOneConstraintName()
+    {
+        Exec("CREATE TABLE p (x INTEGER, y INTEGER, PRIMARY KEY (x, y))");
+        Exec("CREATE TABLE c (id INTEGER PRIMARY KEY, a INTEGER, b INTEGER, FOREIGN KEY (a, b) REFERENCES p(x, y))");
+
+        TableSchema child = await ReadAsync("c");
+
+        Assert.Equal(2, child.ForeignKeys.Count);
+        Assert.All(child.ForeignKeys, fk => Assert.Equal("fk_c_a_b", fk.ConstraintName));
+    }
+
+    [Fact]
+    public async Task TwoForeignKeysOnOneColumn_GetDistinctConstraintNames()
+    {
+        Exec("CREATE TABLE p1 (id INTEGER PRIMARY KEY)");
+        Exec("CREATE TABLE p2 (id INTEGER PRIMARY KEY)");
+        Exec("CREATE TABLE c (id INTEGER PRIMARY KEY, a INTEGER REFERENCES p1(id), FOREIGN KEY (a) REFERENCES p2(id))");
+
+        TableSchema child = await ReadAsync("c");
+
+        Assert.Equal(2, child.ForeignKeys.Count);
+        Assert.Equal(2, child.ForeignKeys.Select(fk => fk.ConstraintName).Distinct().Count());
+        Assert.Contains(child.ForeignKeys, fk => fk.ConstraintName == "fk_c_a");
+    }
+
+    [Fact]
     public async Task AForeignKeyToANonKeyColumn_KeepsThatColumn()
     {
         Exec("CREATE TABLE parent (id INTEGER PRIMARY KEY, code TEXT UNIQUE)");

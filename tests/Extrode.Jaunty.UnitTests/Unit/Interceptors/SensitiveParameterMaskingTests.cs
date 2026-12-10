@@ -296,6 +296,20 @@ public class SensitiveParameterMaskingTests
     }
 
     [Theory]
+    [InlineData("apikey")]
+    [InlineData("APIKEY")]
+    [InlineData("@privatekey")]
+    [InlineData(":apisecret")]
+    [InlineData("new_apikey")]
+    public async Task WholeWordMatching_MasksASingleCaseNameSpellingASeededMultiWordOne(string name)
+    {
+        string line = await LogLineFor(new Dictionary<string, object?> { [name] = "hunter2" });
+
+        Assert.DoesNotContain("hunter2", line, StringComparison.Ordinal);
+        Assert.Contains(Masked, line, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("Api_Key")]
     [InlineData("UserPassword")]
     [InlineData("Passwor")]

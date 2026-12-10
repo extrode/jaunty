@@ -59,6 +59,26 @@ internal static class TablePromoter
     }
 
     /// <summary>
+    /// Forgets that <paramref name="source"/> was promoted on <paramref name="connection"/>, after
+    /// its table was replaced by a fresh registration view, so the next mutation promotes again.
+    /// </summary>
+    public static void Forget(DuckDBConnection connection, IFileSource source)
+    {
+        if (!States.TryGetValue(connection, out ConnectionState? state))
+            return;
+
+        state.Gate.Wait();
+        try
+        {
+            state.Promoted.Remove(source);
+        }
+        finally
+        {
+            state.Gate.Release();
+        }
+    }
+
+    /// <summary>
     /// Promotes a VIEW source to a TABLE on first mutation. No-op if already a table on this
     /// connection, or preloaded.
     /// </summary>

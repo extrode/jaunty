@@ -52,6 +52,18 @@ public sealed class NameResolutionParityTests : IDisposable
     private static string[] ColumnNames(EntityMetadata metadata) => metadata.Columns.Select(c => c.ColumnName).ToArray();
 
     [Fact]
+    public void AThrowingResolver_SurfacesItsOwnException_NotTheReflectionWrapper()
+    {
+        JauntyConfig.Reconfigure(jc => jc.UseReflectionMapping());
+        JauntyConfig.Reconfigure(jc => jc.ColumnNameResolver = _ => throw new InvalidOperationException("bad"));
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => JauntyConfig.ReflectionTableMetadataResolver!(typeof(ResolvedNameWidget)));
+
+        Assert.Equal("bad", ex.Message);
+    }
+
+    [Fact]
     public void WithoutResolvers_TheNamesAreTheAttributeOrCSharpNames()
     {
         EntityMetadata metadata = MetadataBuilder.Build<ResolvedNameWidget>();

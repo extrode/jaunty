@@ -108,10 +108,7 @@ public static class FlatFile
     {
         if (IsRemoteUri(filePath, out var scheme))
         {
-            if (!_allowedSchemes.Contains(scheme))
-                throw new ArgumentException(
-                    $"URI scheme '{scheme}://' is not allowed. Allowed schemes: {string.Join(", ", _allowedSchemes.OrderBy(s => s).Select(s => s + "://"))}.",
-                    argumentName);
+            RequireAllowedScheme(scheme, argumentName);
 
             string fileName = GetFileNameFromUri(filePath);
             return (filePath,
@@ -148,6 +145,18 @@ public static class FlatFile
             $"Unsupported file extension '{extension}'. Supported extensions: {supported}. " +
             $"Use {nameof(FlatFile)}.RegisterExtension() to add custom file types.",
             argumentName);
+    }
+
+    /// <summary>
+    /// Rejects a remote URI scheme DuckDB has no file system for. Shared by the read path and, since
+    /// AUD-R42 F09, the write-back output path.
+    /// </summary>
+    internal static void RequireAllowedScheme(string scheme, string argumentName)
+    {
+        if (!_allowedSchemes.Contains(scheme))
+            throw new ArgumentException(
+                $"URI scheme '{scheme}://' is not allowed. Allowed schemes: {string.Join(", ", _allowedSchemes.OrderBy(s => s).Select(s => s + "://"))}.",
+                argumentName);
     }
 
     internal static bool IsRemoteUri(string path, out string scheme)
