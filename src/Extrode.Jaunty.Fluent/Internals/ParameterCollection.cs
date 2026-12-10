@@ -133,7 +133,7 @@ internal sealed class ParameterCollection
         int suffix = _parameters.Count;
         string candidate = parameterPrefix + sanitized + "_" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        while (_names.Contains(candidate))
+        while (IsTaken(candidate))
         {
             suffix++;
             candidate = parameterPrefix + sanitized + "_" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -175,8 +175,28 @@ internal sealed class ParameterCollection
         return candidate;
     }
 
+    /// <summary>
+    /// Whether <paramref name="candidate"/> would collide with a parameter already added: same
+    /// name, same name once one sigil is stripped (AUD-R35-201), or either differing only in case.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F22-1. This and <see cref="CreateUniqueName"/> tested only the ordinal sets, so a
+    /// minted name differing from an existing one only in case (<c>@P_category_id_2</c> beside
+    /// <c>@p_category_id_2</c>) looked free, passed <see cref="Add"/>, and failed on SQL Server as
+    /// a duplicate declaration - the collision <see cref="ContainsIgnoringCase"/> exists to catch
+    /// (AUD-R38-105).
+    /// </remarks>
     private bool IsTaken(string candidate)
-        => _names.Contains(candidate) || _strippedNames.Contains(StripSigil(candidate));
+    {
+        string stripped = StripSigil(candidate);
+        for (int i = 0; i < _parameters.Count; i++)
+        {
+            if (string.Equals(StripSigil(_parameters[i].Name), stripped, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
 
     private static string Sanitize(string name)
     {
