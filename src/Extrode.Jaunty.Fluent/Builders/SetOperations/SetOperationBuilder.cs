@@ -100,6 +100,7 @@ internal sealed class SetOperationBuilder<T> : ISetOperationClause<T>, ISetOpera
 
     private void AddOperation(SetOperationType operationType, IQueryTerminal<T> other)
     {
+        ThrowIfChainIsPaged();
         var sql = other.ToSql();
         ThrowIfOperandHasOrderingOrPaging(other, sql);
         ParameterCollection parameters = ExtractParameters(other, sql);
@@ -119,6 +120,21 @@ internal sealed class SetOperationBuilder<T> : ISetOperationClause<T>, ISetOpera
     // semantic corruption (if it isn't, since the operand's clause ends up governing the
     // whole result). Only the outer set-operation chain's OrderBy/Take/Skip is meaningful;
     // reject the operand up front instead of emitting broken or misleading SQL.
+    // AUD-R43 F21-1. Take/Skip on this chain only record a value, and BuildSql applies it to the
+    // whole compound after every operation, so a set operation added after Take/Skip landed inside
+    // the paged scope: Union(a).Take(1).Union(b) ran as (first UNION a UNION b) LIMIT 1 rather
+    // than paging before b. Rejected, as the operand-side and pre-Union orderings already are.
+    private void ThrowIfChainIsPaged()
+    {
+        if (_take.HasValue || _skip.HasValue)
+        {
+            throw new NotSupportedException(
+                "Union/UnionAll/Except/Intersect cannot follow Take/Skip on a set-operation chain: paging " +
+                "applies to the whole combined result, so the added operation would be paged too. Call " +
+                "Take/Skip after the last set operation.");
+        }
+    }
+
     private void ThrowIfOperandHasOrderingOrPaging(IQueryTerminal<T> query, string sql)
     {
         bool hasOrderingOrPaging = query is QueryBuilder<T> qb

@@ -14,21 +14,33 @@ public interface ISetOperationClause<T> where T : new()
     /// <summary>
     /// Combines the results with another query using UNION (removes duplicates).
     /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// <see cref="Take"/> or <see cref="Skip"/> was already called on this chain.
+    /// </exception>
     ISetOperationClause<T> Union(IQueryTerminal<T> other);
 
     /// <summary>
     /// Combines the results with another query using UNION ALL (keeps duplicates).
     /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// <see cref="Take"/> or <see cref="Skip"/> was already called on this chain.
+    /// </exception>
     ISetOperationClause<T> UnionAll(IQueryTerminal<T> other);
 
     /// <summary>
     /// Returns rows from the first query that don't appear in the second query.
     /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// <see cref="Take"/> or <see cref="Skip"/> was already called on this chain.
+    /// </exception>
     ISetOperationClause<T> Except(IQueryTerminal<T> other);
 
     /// <summary>
     /// Returns only rows that appear in both queries.
     /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// <see cref="Take"/> or <see cref="Skip"/> was already called on this chain.
+    /// </exception>
     ISetOperationClause<T> Intersect(IQueryTerminal<T> other);
 
     // ORDER BY (applies to entire combined result)
@@ -56,11 +68,13 @@ public interface ISetOperationClause<T> where T : new()
     /// <summary>
     /// Limits the number of rows returned from the combined results.
     /// </summary>
+    /// <remarks>Call after the last set operation; a set operation added afterwards throws.</remarks>
     ISetOperationClause<T> Take(int count);
 
     /// <summary>
     /// Skips the specified number of rows from the combined results.
     /// </summary>
+    /// <remarks>Call after the last set operation; a set operation added afterwards throws.</remarks>
     ISetOperationClause<T> Skip(int count);
 
     // Terminal operations
