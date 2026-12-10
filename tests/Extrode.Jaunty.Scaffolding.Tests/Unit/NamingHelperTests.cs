@@ -281,6 +281,40 @@ public class NamingHelperTests
     }
 
     [Theory]
+    [InlineData("Menus", "Menu")]
+    [InlineData("Gurus", "Guru")]
+    [InlineData("Taxis", "Taxi")]
+    [InlineData("Wikis", "Wiki")]
+    [InlineData("MENUS", "MENU")]
+    [InlineData("RestaurantMenus", "RestaurantMenu")]
+    [InlineData("Apis", "Api")]
+    [InlineData("Skus", "Sku")]
+    public void Singularize_VowelUOrIPluralsAddingS_LoseTheS(string input, string expected)
+        => Assert.Equal(expected, NamingHelper.Singularize(input));
+
+    [Theory]
+    [InlineData("SKUs", "SKU")]
+    [InlineData("APIs", "API")]
+    [InlineData("KPIs", "KPI")]
+    [InlineData("URIs", "URI")]
+    [InlineData("OrderKPIs", "OrderKPI")]
+    public void Singularize_PluralAcronyms_LoseTheS(string input, string expected)
+        => Assert.Equal(expected, NamingHelper.Singularize(input));
+
+    [Theory]
+    [InlineData("Campus", "Campus")]
+    [InlineData("Census", "Census")]
+    [InlineData("Axis", "Axis")]
+    [InlineData("Bonus", "Bonus")]
+    [InlineData("ADDRESS", "ADDRESS")]
+    public void Singularize_SingularsEndingInUsOrIs_StayUnchanged(string input, string expected)
+        => Assert.Equal(expected, NamingHelper.Singularize(input));
+
+    [Fact]
+    public void ToClassName_PluralAcronymTable_GetsTheSingularClassName()
+        => Assert.Equal("API", NamingHelper.ToClassName("APIs", singularize: true, null, null));
+
+    [Theory]
     [InlineData("", "")]
     [InlineData(null, null)]
     public void Singularize_EmptyOrNull_ReturnsInput(string? input, string? expected)
