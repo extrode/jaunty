@@ -49,7 +49,7 @@ internal sealed class InsertBuilder<T> : IIntoClause<T>, IValuesClause<T>
             {
                 var value = col.Getter is { } getter ? getter(entity!) : col.Property!.GetValue(entity);
                 var paramName = $"{_dialect.ParameterPrefix}{col.PropertyName}";
-                _parameters.Add(paramName, value);
+                _parameters.Add(paramName, ParameterCollection.ToColumnValue(value, col));
                 _columns.Add(new InsertColumn(_dialect.EscapeColumnName(col.ColumnName), paramName));
             }
         }
@@ -78,7 +78,7 @@ internal sealed class InsertBuilder<T> : IIntoClause<T>, IValuesClause<T>
                 continue;
 
             var paramName = $"{_dialect.ParameterPrefix}{prop.Name}";
-            _parameters.Add(paramName, prop.Getter(values));
+            _parameters.Add(paramName, ParameterCollection.ToColumnValue(prop.Getter(values), colMeta));
             _columns.Add(new InsertColumn(columnName, paramName));
         }
         return this;
@@ -90,7 +90,7 @@ internal sealed class InsertBuilder<T> : IIntoClause<T>, IValuesClause<T>
         // Already escaped - see comment in Values(object) above.
         string columnName = GetColumnNameFromProperty(propertyName);
         string paramName = _parameters.CreateDerivedName(_dialect.ParameterPrefix, propertyName);
-        _parameters.Add(paramName, value);
+        _parameters.Add(paramName, ParameterCollection.ToColumnValue(value, GetColumnMetadata(propertyName)));
         _columns.Add(new InsertColumn(columnName, paramName));
         return this;
     }

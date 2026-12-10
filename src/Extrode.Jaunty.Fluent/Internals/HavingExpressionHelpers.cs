@@ -84,4 +84,37 @@ internal static class HavingExpressionHelpers
 
         return ExpressionEvaluator.Evaluate(expression);
     }
+
+    /// <summary>
+    /// Renders a HAVING condition that is a closed-over <see cref="bool"/> - a captured flag, a
+    /// literal, or its negation - as <c>1 = 1</c> or <c>1 = 0</c>.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F17-1. <c>g =&gt; g.Count() &gt; 1 &amp;&amp; includeSmall</c> rendered the flag as a bare
+    /// bound parameter, <c>(COUNT(*) &gt; @count AND @jhp0)</c>, which SQL Server rejects as a
+    /// non-boolean expression in a condition. The JOIN and EXISTS visitors already fold this shape
+    /// (AUD-R38-036/037).
+    /// </remarks>
+    public static bool TryTranslateClosedBoolean(
+        Expression expression,
+        IReadOnlyCollection<ParameterExpression> havingParameters,
+        out string sql)
+    {
+        Expression operand = expression;
+        while (operand is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
+            operand = unary.Operand;
+
+        bool isBoolean = operand.Type == typeof(bool) || operand.Type == typeof(bool?);
+        bool isClosedShape = operand is MemberExpression or ConstantExpression
+            or UnaryExpression { NodeType: ExpressionType.Not };
+
+        if (isBoolean && isClosedShape && !ParameterReferenceFinder.Mentions(operand, havingParameters))
+        {
+            sql = ExpressionEvaluator.Evaluate(operand) is true ? "1 = 1" : "1 = 0";
+            return true;
+        }
+
+        sql = string.Empty;
+        return false;
+    }
 }

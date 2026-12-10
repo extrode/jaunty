@@ -179,7 +179,8 @@ public static partial class Sql
 
     /// <summary>
     /// Removes leading and trailing whitespace from a string.
-    /// Translates to TRIM (standard SQL) or LTRIM/RTRIM combination for older SQL Server.
+    /// Translates to <c>TRIM(x)</c> on every dialect. There is no <c>LTRIM(RTRIM(x))</c> fallback,
+    /// so on SQL Server this requires 2017 or later.
     /// </summary>
     /// <param name="value">The string value to trim.</param>
     /// <returns>This method is a marker and should not be called directly.</returns>

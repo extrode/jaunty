@@ -1,6 +1,10 @@
 using System.Data;
 using System.Dynamic;
 
+using Extrode.Jaunty.Dialects;
+using Extrode.Jaunty.Internals.Entity;
+using Extrode.Jaunty.Internals.Parameters;
+
 namespace Extrode.Jaunty.Fluent.Internals;
 
 /// <summary>
@@ -129,7 +133,7 @@ internal sealed class ParameterCollection
         int suffix = _parameters.Count;
         string candidate = parameterPrefix + sanitized + "_" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        while (_names.Contains(candidate))
+        while (IsTaken(candidate))
         {
             suffix++;
             candidate = parameterPrefix + sanitized + "_" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -171,8 +175,28 @@ internal sealed class ParameterCollection
         return candidate;
     }
 
+    /// <summary>
+    /// Whether <paramref name="candidate"/> would collide with a parameter already added: same
+    /// name, same name once one sigil is stripped (AUD-R35-201), or either differing only in case.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F22-1. This and <see cref="CreateUniqueName"/> tested only the ordinal sets, so a
+    /// minted name differing from an existing one only in case (<c>@P_category_id_2</c> beside
+    /// <c>@p_category_id_2</c>) looked free, passed <see cref="Add"/>, and failed on SQL Server as
+    /// a duplicate declaration - the collision <see cref="ContainsIgnoringCase"/> exists to catch
+    /// (AUD-R38-105).
+    /// </remarks>
     private bool IsTaken(string candidate)
-        => _names.Contains(candidate) || _strippedNames.Contains(StripSigil(candidate));
+    {
+        string stripped = StripSigil(candidate);
+        for (int i = 0; i < _parameters.Count; i++)
+        {
+            if (string.Equals(StripSigil(_parameters[i].Name), stripped, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
 
     private static string Sanitize(string name)
     {
@@ -192,19 +216,52 @@ internal sealed class ParameterCollection
     }
 
     /// <summary>
-    /// Binds all parameters directly to the command (bypasses reflection-based ParameterBinder).
+    /// Binds all parameters directly to the command, converting each value as the core binder does.
     /// </summary>
-    public void BindTo(IDbCommand command)
+    /// <param name="command">The command to bind to.</param>
+    /// <param name="dialect">
+    /// When supplied, a <see cref="decimal"/> is also normalised through
+    /// <see cref="DecimalParameterBinding"/> after the conversion.
+    /// </param>
+    /// <remarks>
+    /// AUD-R43 F11-1/F11-2/F13-1/F15-1. This assigned each value as-is, so the fluent insert,
+    /// update/delete, joined <c>SelectAll</c> and grouped terminals bound a boxed enum or a raw
+    /// <c>ITypeHandler</c> type while the terminals that pass <see cref="ToParameterObject"/>
+    /// to core had the same value converted. Every raw path now goes through
+    /// <see cref="ToDbValue"/>.
+    /// </remarks>
+    public void BindTo(IDbCommand command, ISqlDialect? dialect = null)
     {
         for (int i = 0; i < _parameters.Count; i++)
         {
             (string? name, object? value) = _parameters[i];
             IDbDataParameter param = command.CreateParameter();
             param.ParameterName = name;
-            param.Value = value ?? DBNull.Value;
+            object? converted = ToDbValue(value);
+            if (dialect is not null)
+                converted = DecimalParameterBinding.Normalize(dialect, converted);
+            param.Value = converted ?? DBNull.Value;
             command.Parameters.Add(param);
         }
     }
+
+    /// <summary>
+    /// The value the core binder would bind for <paramref name="value"/> with no property context:
+    /// a registered type handler's database value, or an enum as its name or underlying integer
+    /// per <c>JauntyConfig.DefaultEnumStorage</c>.
+    /// </summary>
+    internal static object? ToDbValue(object? value) =>
+        ParameterBinder.ApplyTypeHandlerIfNeeded(value, propertyInfo: null);
+
+    /// <summary>
+    /// The value the core write paths bind for <paramref name="value"/> written to
+    /// <paramref name="column"/>, honouring the column's <c>[EnumStorage]</c>. With no column, the
+    /// value is returned unchanged and converted at bind time with the default storage.
+    /// </summary>
+    internal static object? ToColumnValue(object? value, ColumnMetadata? column) =>
+        column is null
+            ? value
+            : ParameterBinder.ApplyTypeHandlerIfNeeded(value, column.Property, column.EnumStorageOverride);
 
     /// <summary>
     /// Creates a parameter object suitable for Extrode.Jaunty's core Query methods.
