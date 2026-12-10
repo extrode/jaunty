@@ -789,7 +789,8 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
             _dialect,
             _conditions,
             _parameters,
-            keySelector);
+            keySelector,
+            _alias);
     }
 
     #endregion

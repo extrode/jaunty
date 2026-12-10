@@ -105,4 +105,10 @@ public interface IPagedWhereClause<T> : IWhereClause<T> where T : new()
         "Take/Skip are not carried into DELETE: SQL has no portable DELETE ... LIMIT, so this would delete every matching row rather than the paged subset. Select the keys of the rows you want, then delete them by key in one transaction (see 'Writes after Take or Skip' in docs/01-api-reference/fluent-api.md).",
         error: true)]
     new Task<int> DeleteAsync(CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>Not available after Take/Skip; see the compile error for what to write instead.</summary>
+    [Obsolete(
+        "Take/Skip are not carried into DELETE: SQL has no portable DELETE ... LIMIT, so this would delete every matching row rather than the paged subset. Select the keys of the rows you want, then delete them by key in one transaction (see 'Writes after Take or Skip' in docs/01-api-reference/fluent-api.md).",
+        error: true)]
+    new string ToDeleteSql();
 }
