@@ -393,8 +393,8 @@ public class BulkValueSetterAlignmentTests
             WriteParameterCache<SigilWidget>.InsertValueSetter;
         Assert.NotNull(setter);
 
-        // Exactly what PrepareInsertParameters would have produced: "@" + ColumnName.
-        FakeParameterCollection collection = FakeParameterCollection.Named("@$type", "@Name");
+        // Exactly what PrepareInsertParameters would have produced: "@" + PlaceholderName.For(ColumnName).
+        FakeParameterCollection collection = FakeParameterCollection.Named("@" + PlaceholderName.For("$type"), "@Name");
 
         setter!(collection, new SigilWidget { Type = 4, Name = "ok" });
 

@@ -141,7 +141,7 @@ internal static class CrudSqlCache
             if (i > 0)
                 sb.Append(", ");
             sb.Append('@');
-            sb.Append(columns[i].ColumnName);
+            sb.Append(PlaceholderName.For(columns[i].ColumnName));
         }
 
         sb.Append(')');
@@ -170,7 +170,7 @@ internal static class CrudSqlCache
                 sb.Append(", ");
             sb.Append(dialect.EscapeColumnName(updateColumns[i].ColumnName));
             sb.Append(" = @");
-            sb.Append(updateColumns[i].ColumnName);
+            sb.Append(PlaceholderName.For(updateColumns[i].ColumnName));
         }
 
         sb.Append(" WHERE ");
@@ -206,7 +206,7 @@ internal static class CrudSqlCache
         sb.Append(" WHERE ");
         sb.Append(dialect.EscapeColumnName(primaryKeys[0].ColumnName));
         sb.Append(" = @");
-        sb.Append(primaryKeys[0].ColumnName);
+        sb.Append(PlaceholderName.For(primaryKeys[0].ColumnName));
 
         return sb.ToString();
     }
@@ -229,7 +229,7 @@ internal static class CrudSqlCache
         for (int i = 0; i < insertColumns.Count; i++)
         {
             insertColNames[i] = dialect.EscapeColumnName(insertColumns[i].ColumnName);
-            insertParams[i] = "@" + insertColumns[i].ColumnName;
+            insertParams[i] = "@" + PlaceholderName.For(insertColumns[i].ColumnName);
         }
 
         var updateColNames = new string[updateColumns.Count];
@@ -237,7 +237,7 @@ internal static class CrudSqlCache
         for (int i = 0; i < updateColumns.Count; i++)
         {
             updateColNames[i] = dialect.EscapeColumnName(updateColumns[i].ColumnName);
-            updateParams[i] = "@" + updateColumns[i].ColumnName;
+            updateParams[i] = "@" + PlaceholderName.For(updateColumns[i].ColumnName);
         }
 
         var keyColumns = new string[primaryKeys.Count];
@@ -245,7 +245,7 @@ internal static class CrudSqlCache
         for (int i = 0; i < primaryKeys.Count; i++)
         {
             keyColumns[i] = dialect.EscapeColumnName(primaryKeys[i].ColumnName);
-            keyParams[i] = "@" + primaryKeys[i].ColumnName;
+            keyParams[i] = "@" + PlaceholderName.For(primaryKeys[i].ColumnName);
         }
 
         needsOwnTransaction = updateColNames.Length > 0
@@ -271,7 +271,7 @@ internal static class CrudSqlCache
 
             sb.Append(dialect.EscapeColumnName(keys[i].ColumnName));
             sb.Append(" = @");
-            sb.Append(keys[i].ColumnName);
+            sb.Append(PlaceholderName.For(keys[i].ColumnName));
         }
     }
 
@@ -297,7 +297,7 @@ internal static class CrudSqlCache
         sb.Append(" WHERE ");
         sb.Append(dialect.EscapeColumnName(primaryKeys[0].ColumnName));
         sb.Append(" = @");
-        sb.Append(primaryKeys[0].ColumnName);
+        sb.Append(PlaceholderName.For(primaryKeys[0].ColumnName));
 
         return sb.ToString();
     }

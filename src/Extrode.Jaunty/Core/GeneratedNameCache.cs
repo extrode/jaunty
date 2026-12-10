@@ -3,6 +3,7 @@ using System.Threading;
 
 using Extrode.Jaunty.Internals;
 using Extrode.Jaunty.Internals.Entity;
+using Extrode.Jaunty.Internals.Write;
 
 namespace Extrode.Jaunty.Core;
 
@@ -23,7 +24,7 @@ public sealed class GeneratedNames
         _columns = columns;
         _parameters = new string[columns.Length];
         for (int i = 0; i < columns.Length; i++)
-            _parameters[i] = "@" + columns[i];
+            _parameters[i] = "@" + PlaceholderName.For(columns[i]);
     }
 
     /// <summary>The resolved table name.</summary>
@@ -37,7 +38,9 @@ public sealed class GeneratedNames
 
     /// <summary>
     /// The parameter name the generated binders bind the property at <paramref name="index"/>
-    /// under: <c>"@"</c> plus its column name, as <c>CrudSqlCache</c> names it in the SQL.
+    /// under: <c>"@"</c> plus <c>PlaceholderName.For</c> of its column name, as <c>CrudSqlCache</c>
+    /// names it in the SQL. That is the column name itself unless it holds a character other than a
+    /// letter, digit or underscore.
     /// </summary>
     public string Parameter(int index) => _parameters[index];
 }
