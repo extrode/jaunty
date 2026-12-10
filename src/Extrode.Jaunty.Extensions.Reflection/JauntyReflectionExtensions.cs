@@ -67,18 +67,23 @@ public static class JauntyReflectionExtensions
 
     /// <summary>
     /// Enables native bulk copy support for supported database providers.
-    /// This method configures Extrode.Jaunty to use database-specific bulk copy APIs
-    /// (SqlBulkCopy, NpgsqlBinaryImporter, MySqlBulkLoader) for improved performance.
+    /// This method configures Extrode.Jaunty to use database-specific bulk copy paths
+    /// (SqlBulkCopy, NpgsqlBinaryImporter, chunked multi-row INSERT for MySQL) for improved performance.
     /// </summary>
     /// <remarks>
     /// Bulk copy settings stay settable at runtime, so this is called on its own, not inside
     /// <c>JauntyConfig.Configure</c>.
     /// <para>
     /// Supported providers:
-    /// - SQL Server: Microsoft.Data.SqlClient or System.Data.SqlClient
-    /// - PostgreSQL: Npgsql
-    /// - MySQL: MySqlConnector or MySql.Data
-    /// - SQLite: System.Data.SQLite or Microsoft.Data.Sqlite (optimized INSERT)
+    /// - SQL Server: Microsoft.Data.SqlClient or System.Data.SqlClient (SqlBulkCopy)
+    /// - PostgreSQL: Npgsql (binary COPY through NpgsqlBinaryImporter)
+    /// - MySQL: MySqlConnector or MySql.Data (chunked multi-row parameterized INSERT; no
+    ///   <c>LOAD DATA LOCAL INFILE</c>, so neither <c>AllowLoadLocalInfile</c> nor the server's
+    ///   <c>local_infile</c> is needed)
+    /// </para>
+    /// <para>
+    /// SQLite has no native bulk copy: after this call <c>BulkInsert</c> on SQLite runs the same
+    /// path it runs without it.
     /// </para>
     /// </remarks>
     public static void UseNativeBulkCopy()
