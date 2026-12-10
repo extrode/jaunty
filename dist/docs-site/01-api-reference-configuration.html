@@ -371,7 +371,7 @@ belongs in a test collection that does not run in parallel.</p>
   <pre data-lang="csharp"><code class="language-csharp"><span class="tok-com">// Store Guid values as strings</span>
 <span class="tok-type">JauntyConfig</span>.<span class="tok-fn">Configure</span>(c =&gt; c.<span class="tok-fn">RegisterTypeHandler</span>&lt;<span class="tok-type">Guid</span>&gt;(
     fromDb: <span class="tok-type">dbValue</span> =&gt; dbValue <span class="tok-kw">is</span> <span class="tok-kw">string</span> s ? <span class="tok-type">Guid</span>.<span class="tok-fn">Parse</span>(s) : <span class="tok-type">Guid</span>.<span class="tok-var">Empty</span>,
-    toDb: <span class="tok-type">value</span> =&gt; value == <span class="tok-type">Guid</span>.<span class="tok-var">Empty</span> ? <span class="tok-kw">null</span> : <span class="tok-type">value</span>.<span class="tok-var">Value</span>.<span class="tok-fn">ToString</span>(<span class="tok-str">&quot;D&quot;</span>)));
+    toDb: <span class="tok-type">value</span> =&gt; value == <span class="tok-type">Guid</span>.<span class="tok-var">Empty</span> ? <span class="tok-kw">null</span> : <span class="tok-type">value</span>.<span class="tok-fn">ToString</span>(<span class="tok-str">&quot;D&quot;</span>)));
 </code></pre>
 </div>
 <p><strong>Class-based registration:</strong></p>
@@ -391,11 +391,12 @@ belongs in a test collection that does not run in parallel.</p>
   </div>
   <pre data-lang="csharp"><code class="language-csharp"><span class="tok-kw">public</span> <span class="tok-kw">class</span> <span class="tok-type">GuidAsStringHandler</span> : <span class="tok-type">TypeHandler</span>&lt;<span class="tok-type">Guid</span>&gt;
 {
+    <span class="tok-com">// Anything that is not a string, DBNull.Value included, reads as Guid.Empty</span>
     <span class="tok-kw">public</span> <span class="tok-kw">override</span> <span class="tok-type">Guid</span> <span class="tok-fn">Parse</span>(<span class="tok-kw">object</span>? dbValue) =&gt;
         dbValue <span class="tok-kw">is</span> <span class="tok-kw">string</span> s ? <span class="tok-type">Guid</span>.<span class="tok-fn">Parse</span>(s) : <span class="tok-type">Guid</span>.<span class="tok-var">Empty</span>;
 
-    <span class="tok-kw">public</span> <span class="tok-kw">override</span> <span class="tok-kw">object</span>? <span class="tok-fn">ToDbValue</span>(<span class="tok-type">Guid</span>? value) =&gt;
-        value <span class="tok-kw">is</span> <span class="tok-kw">null</span> || value == <span class="tok-type">Guid</span>.<span class="tok-var">Empty</span> ? <span class="tok-kw">null</span> : <span class="tok-type">value</span>.<span class="tok-var">Value</span>.<span class="tok-fn">ToString</span>(<span class="tok-str">&quot;D&quot;</span>);
+    <span class="tok-kw">public</span> <span class="tok-kw">override</span> <span class="tok-kw">object</span>? <span class="tok-fn">ToDbValue</span>(<span class="tok-type">Guid</span> value) =&gt;
+        value == <span class="tok-type">Guid</span>.<span class="tok-var">Empty</span> ? <span class="tok-kw">null</span> : <span class="tok-type">value</span>.<span class="tok-fn">ToString</span>(<span class="tok-str">&quot;D&quot;</span>);
 }
 
 <span class="tok-type">JauntyConfig</span>.<span class="tok-fn">Configure</span>(c =&gt; c.<span class="tok-fn">RegisterTypeHandler</span>(<span class="tok-kw">new</span> <span class="tok-type">GuidAsStringHandler</span>()));

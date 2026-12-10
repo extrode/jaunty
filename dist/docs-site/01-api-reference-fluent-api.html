@@ -747,6 +747,9 @@ connection.<span class="tok-fn">From</span>&lt;<span class="tok-type">Order</spa
 connection.<span class="tok-fn">From</span>&lt;<span class="tok-type">Order</span>&gt;().<span class="tok-fn">Take</span>(<span class="tok-num">5</span>).<span class="tok-fn">Where</span>(o =&gt; o.<span class="tok-var">Status</span> == <span class="tok-str">&quot;stale&quot;</span>).<span class="tok-fn">Delete</span>();      <span class="tok-com">// CS0619</span>
 connection.<span class="tok-fn">From</span>&lt;<span class="tok-type">Order</span>&gt;().<span class="tok-fn">Distinct</span>().<span class="tok-fn">Take</span>(<span class="tok-num">5</span>).<span class="tok-fn">Where</span>(o =&gt; o.<span class="tok-var">Status</span> == <span class="tok-str">&quot;stale&quot;</span>).<span class="tok-fn">Delete</span>(); <span class="tok-com">// CS0619</span>
 connection.<span class="tok-fn">From</span>&lt;<span class="tok-type">Order</span>&gt;().<span class="tok-fn">Take</span>(<span class="tok-num">5</span>).<span class="tok-fn">Set</span>(o =&gt; o.<span class="tok-var">Status</span>, <span class="tok-str">&quot;archived&quot;</span>).<span class="tok-fn">UpdateAll</span>();    <span class="tok-com">// CS0619</span>
+
+<span class="tok-com">// The DELETE preview is refused the same way.</span>
+connection.<span class="tok-fn">From</span>&lt;<span class="tok-type">Order</span>&gt;().<span class="tok-fn">Where</span>(o =&gt; o.<span class="tok-var">Status</span> == <span class="tok-str">&quot;stale&quot;</span>).<span class="tok-fn">Take</span>(<span class="tok-num">5</span>).<span class="tok-fn">ToDeleteSql</span>(); <span class="tok-com">// CS0619</span>
 </code></pre>
 </div>
 <p>Each of those is a compile error that names the problem and the fix. One route gets past the

@@ -356,7 +356,8 @@
 <p><strong>Notes:</strong></p>
 <ul>
 <li>Reuses a single <code>IDbCommand</code> across all parameter sets, re-binding parameters each iteration — more efficient than calling <code>Execute</code> in a loop.</li>
-<li><code>null</code> entries in <code>parameterSets</code> are skipped.</li>
+<li>A <code>null</code> entry in <code>parameterSets</code> throws <code>ArgumentException</code> naming its index.</li>
+<li>Returns <code>-1</code> when the provider reported no row count for at least one set (a stored procedure that runs <code>SET NOCOUNT ON</code>, DDL). Every set still runs.</li>
 <li>Wrap in a transaction (via <code>CommandOptions.WithTransaction(...)</code>) if the batch must be all-or-nothing.</li>
 </ul>
 <h3 id="executebatchasync">ExecuteBatchAsync</h3>
