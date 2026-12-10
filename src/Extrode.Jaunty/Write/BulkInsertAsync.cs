@@ -28,9 +28,10 @@ public static partial class Jaunty
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
     /// <returns>
-    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// A task containing the number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -106,9 +107,10 @@ public static partial class Jaunty
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
     /// <returns>
-    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// A task containing the number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// See <see cref="BulkInsertAsync{T}(IDbConnection, IEnumerable{T}, CancellationToken)"/> for
@@ -156,9 +158,10 @@ public static partial class Jaunty
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
     /// <returns>
-    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// A task containing the number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -230,9 +233,10 @@ public static partial class Jaunty
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
     /// <returns>
-    /// A task containing the number of rows inserted, as reported by the provider. On the native bulk-copy path, a
-    /// provider that reports <c>-1</c> (for example <c>SqlBulkCopy</c>) is counted as
-    /// the number of entities. Returns <c>0</c> for an empty collection.
+    /// A task containing the number of rows inserted, as reported by the provider. A statement for which the provider
+    /// reports <c>-1</c> (for example <c>SqlBulkCopy</c>, or SQL Server under
+    /// <c>SET NOCOUNT ON</c>) is counted as the number of rows it carried, on every route.
+    /// Returns <c>0</c> for an empty collection.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -554,7 +558,10 @@ public static partial class Jaunty
                 }
             }
 
-            totalInserted += await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            // AUD-R43 F60-3/F60-4: a provider returns -1 under SET NOCOUNT ON. A statement that did
+            // not throw inserted every row it carried, so count those - the native path's rule.
+            int inserted = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            totalInserted += inserted >= 0 ? inserted : batchSize;
             offset += batchSize;
         }
 
@@ -623,7 +630,12 @@ public static partial class Jaunty
     internal static async ValueTask<int> ExecuteInsertAndSetIdAsync<T>(DbCommand command, T entity, Action<T, long>? idSetter, CancellationToken cancellationToken)
     {
         if (idSetter is null)
-            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        {
+            // AUD-R43 F60-3/F60-4: -1 under SET NOCOUNT ON. The statement did not throw, so its one
+            // row was inserted - the native path's rule.
+            int inserted = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            return inserted >= 0 ? inserted : 1;
+        }
 
         object? result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
 

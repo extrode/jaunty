@@ -17,7 +17,10 @@ public static partial class Jaunty
     /// <typeparam name="T">The entity type to delete. Must be a class with a parameterless constructor.</typeparam>
     /// <param name="connection">The database connection to execute the bulk delete against.</param>
     /// <param name="entities">The collection of entities to delete. Each entity's primary key is used to identify the row to delete.</param>
-    /// <returns>The number of rows deleted.</returns>
+    /// <returns>
+    /// The number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// This method performs a bulk delete operation within a transaction. All entities are deleted 
@@ -84,7 +87,10 @@ public static partial class Jaunty
     /// <see cref="CommandOptions{T}.WithTransaction(IDbTransaction)"/> for transactions or
     /// <see cref="CommandOptions{T}.WithTimeout(int)"/> for command timeout.
     /// </param>
-    /// <returns>The number of rows deleted.</returns>
+    /// <returns>
+    /// The number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <strong>Foreign key constraints are enforced.</strong>
@@ -124,7 +130,10 @@ public static partial class Jaunty
     /// <typeparam name="T">The entity type to delete. Must be a class with a parameterless constructor.</typeparam>
     /// <param name="connection">The database connection to execute the bulk delete against.</param>
     /// <param name="entities">The collection of entities to delete.</param>
-    /// <returns>The number of rows deleted.</returns>
+    /// <returns>
+    /// The number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <strong>WARNING:</strong> This method temporarily disables referential integrity. Use only for:
@@ -181,7 +190,10 @@ public static partial class Jaunty
     /// <param name="options">
     /// Command options for configuring the bulk delete execution.
     /// </param>
-    /// <returns>The number of rows deleted.</returns>
+    /// <returns>
+    /// The number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <strong>WARNING:</strong> This method temporarily disables referential integrity. Use with caution.
@@ -300,6 +312,7 @@ public static partial class Jaunty
                     connection.Open();
 
                 int totalDeleted = 0;
+                bool countUnreported = false;
 
                 try
                 {
@@ -345,7 +358,14 @@ public static partial class Jaunty
                             try { command.Prepare(); } catch { /* Best effort — not all providers support this */ }
                             isFirst = false;
                         }
-                        totalDeleted += command.ExecuteNonQuery();
+                        // AUD-R43 F60-1/F60-2: under SET NOCOUNT ON a provider returns -1 for every
+                        // statement, and adding it in returned -N. Whether such a row was deleted is
+                        // unknown, so any unreported statement makes the total unknown.
+                        int deleted = command.ExecuteNonQuery();
+                        if (deleted < 0)
+                            countUnreported = true;
+                        else
+                            totalDeleted += deleted;
                     }
 
                     if (ignoreConstraints && !requiresAutocommit)
@@ -357,7 +377,7 @@ public static partial class Jaunty
                     if (ignoreConstraints && requiresAutocommit)
                         ForeignKeyToggleCoordinator.EnableSync(connection, dialect, null, options.CommandTimeout);
 
-                    return totalDeleted;
+                    return countUnreported ? -1 : totalDeleted;
                 }
                 catch
                 {

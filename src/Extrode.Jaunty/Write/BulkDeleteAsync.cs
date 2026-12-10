@@ -21,7 +21,10 @@ public static partial class Jaunty
     /// <param name="cancellationToken">
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
-    /// <returns>A task containing the number of rows deleted.</returns>
+    /// <returns>
+    /// A task containing the number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// This method performs a bulk delete operation within a transaction. All entities are deleted 
@@ -88,7 +91,10 @@ public static partial class Jaunty
     /// <param name="cancellationToken">
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
-    /// <returns>A task containing the number of rows deleted.</returns>
+    /// <returns>
+    /// A task containing the number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <strong>Foreign key constraints are enforced.</strong>
@@ -135,7 +141,10 @@ public static partial class Jaunty
     /// <param name="cancellationToken">
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
-    /// <returns>A task containing the number of rows deleted.</returns>
+    /// <returns>
+    /// A task containing the number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <strong>WARNING:</strong> This method temporarily disables referential integrity. Use only for migrations,
@@ -188,7 +197,10 @@ public static partial class Jaunty
     /// <param name="cancellationToken">
     /// A token to cancel the asynchronous operation. Defaults to <see cref="CancellationToken.None"/>.
     /// </param>
-    /// <returns>A task containing the number of rows deleted.</returns>
+    /// <returns>
+    /// A task containing the number of rows deleted, or <c>-1</c> when the provider reported no row count for at least one
+    /// statement (for example SQL Server under <c>SET NOCOUNT ON</c>).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <strong>WARNING:</strong> This method temporarily disables referential integrity. Use with caution.
@@ -300,6 +312,7 @@ public static partial class Jaunty
                     await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
                 int totalDeleted = 0;
+                bool countUnreported = false;
 
                 try
                 {
@@ -363,7 +376,14 @@ public static partial class Jaunty
 #endif
                             isFirst = false;
                         }
-                        totalDeleted += await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                        // AUD-R43 F60-1/F60-2: under SET NOCOUNT ON a provider returns -1 for every
+                        // statement, and adding it in returned -N. Whether such a row was deleted is
+                        // unknown, so any unreported statement makes the total unknown.
+                        int deleted = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                        if (deleted < 0)
+                            countUnreported = true;
+                        else
+                            totalDeleted += deleted;
                     }
 
                     if (ignoreConstraints && !requiresAutocommit)
@@ -383,7 +403,7 @@ public static partial class Jaunty
                         // would report a finished write as cancelled and invite a retry.
                         await ForeignKeyToggleCoordinator.EnableAsync(connection, dialect, null, options.CommandTimeout, CancellationToken.None).ConfigureAwait(false);
 
-                    return totalDeleted;
+                    return countUnreported ? -1 : totalDeleted;
                 }
                 catch
                 {

@@ -147,11 +147,20 @@ public class DictionaryParameterCasingTests
         Assert.Contains("differing only in case", ex.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// The ambiguity check runs only when a lookup misses, so an exact hit alongside a
-    /// differently-cased sibling still resolves - that is the behaviour that existed before and is
-    /// not worth breaking to enforce a rule the caller has already answered unambiguously.
-    /// </summary>
+    [Fact]
+    public void AnExactHitAlongsideADifferentlyCasedSibling_IsRefused()
+    {
+        using SqliteConnection connection = Seed();
+
+        var parameters = new Dictionary<string, object?> { ["Id"] = 5, ["ID"] = 6 };
+
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => Name(connection, parameters));
+
+        Assert.Equal("parameters", ex.ParamName);
+        Assert.Contains("differing only in case", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>An exact hit with no differently-cased sibling binds directly.</summary>
     [Fact]
     public void AnExactHit_ResolvesWithoutConsultingTheOtherSpelling()
     {

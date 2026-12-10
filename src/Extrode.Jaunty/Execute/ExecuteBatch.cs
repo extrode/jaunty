@@ -16,7 +16,11 @@ public static partial class Jaunty
     /// <param name="connection">The database connection to execute the query against.</param>
     /// <param name="sql">The SQL command to execute once per parameter set.</param>
     /// <param name="parameterSets">One parameter object per execution. Every set is executed; a <see langword="null"/> entry is rejected.</param>
-    /// <returns>The total number of rows affected across all parameter sets.</returns>
+    /// <returns>
+    /// The total number of rows affected across all parameter sets, or <c>-1</c> when the provider
+    /// reported no row count for at least one set - for example a stored procedure that runs
+    /// <c>SET NOCOUNT ON</c>, or DDL. Every set is still executed.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/>, <paramref name="sql"/> or <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace, or when an entry in <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <remarks>
@@ -51,7 +55,11 @@ public static partial class Jaunty
     /// <param name="sql">The SQL command to execute once per parameter set.</param>
     /// <param name="parameterSets">One parameter object per execution. Every set is executed; a <see langword="null"/> entry is rejected.</param>
     /// <param name="options">Command options for transaction and timeout.</param>
-    /// <returns>The total number of rows affected across all parameter sets.</returns>
+    /// <returns>
+    /// The total number of rows affected across all parameter sets, or <c>-1</c> when the provider
+    /// reported no row count for at least one set - for example a stored procedure that runs
+    /// <c>SET NOCOUNT ON</c>, or DDL. Every set is still executed.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/>, <paramref name="sql"/> or <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace, or when an entry in <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <remarks>
@@ -95,6 +103,7 @@ public static partial class Jaunty
         {
         bool wasClosed = connection.State == ConnectionState.Closed;
         int totalRowsAffected = 0;
+        bool countUnreported = false;
 
         CommandObservation.Log(sql, batchParameters);
 
@@ -192,10 +201,17 @@ public static partial class Jaunty
                     prepared = true;
                 }
 
-                totalRowsAffected += command.ExecuteNonQuery();
+                // AUD-R43 F34-1: a provider returns -1 for a statement that reports no row count (a
+                // procedure running SET NOCOUNT ON, DDL). Adding it in turned three such sets into -3,
+                // and a 2 and a -1 into a believable 1. Any unreported set makes the total unknown.
+                int affected = command.ExecuteNonQuery();
+                if (affected < 0)
+                    countUnreported = true;
+                else
+                    totalRowsAffected += affected;
             }
 
-            return totalRowsAffected;
+            return countUnreported ? -1 : totalRowsAffected;
         }
         finally
         {
@@ -212,7 +228,11 @@ public static partial class Jaunty
     /// <param name="sql">The SQL command to execute once per parameter set.</param>
     /// <param name="parameterSets">One parameter object per execution. Every set is executed; a <see langword="null"/> entry is rejected.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
-    /// <returns>The total number of rows affected across all parameter sets.</returns>
+    /// <returns>
+    /// The total number of rows affected across all parameter sets, or <c>-1</c> when the provider
+    /// reported no row count for at least one set - for example a stored procedure that runs
+    /// <c>SET NOCOUNT ON</c>, or DDL. Every set is still executed.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/>, <paramref name="sql"/> or <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace, or when an entry in <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="connection"/> is not a <see cref="DbConnection"/>.</exception>
@@ -251,7 +271,11 @@ public static partial class Jaunty
     /// <param name="parameterSets">One parameter object per execution. Every set is executed; a <see langword="null"/> entry is rejected.</param>
     /// <param name="options">Command options for transaction and timeout.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
-    /// <returns>The total number of rows affected across all parameter sets.</returns>
+    /// <returns>
+    /// The total number of rows affected across all parameter sets, or <c>-1</c> when the provider
+    /// reported no row count for at least one set - for example a stored procedure that runs
+    /// <c>SET NOCOUNT ON</c>, or DDL. Every set is still executed.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/>, <paramref name="sql"/> or <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace, or when an entry in <paramref name="parameterSets"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="connection"/> is not a <see cref="DbConnection"/>.</exception>
@@ -294,6 +318,7 @@ public static partial class Jaunty
         {
         bool wasClosed = connection.State == ConnectionState.Closed;
         int totalRowsAffected = 0;
+        bool countUnreported = false;
 
         CommandObservation.Log(sql, batchParameters);
 
@@ -392,10 +417,17 @@ public static partial class Jaunty
                     prepared = true;
                 }
 
-                totalRowsAffected += await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                // AUD-R43 F34-1: a provider returns -1 for a statement that reports no row count (a
+                // procedure running SET NOCOUNT ON, DDL). Adding it in turned three such sets into -3,
+                // and a 2 and a -1 into a believable 1. Any unreported set makes the total unknown.
+                int affected = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                if (affected < 0)
+                    countUnreported = true;
+                else
+                    totalRowsAffected += affected;
             }
 
-            return totalRowsAffected;
+            return countUnreported ? -1 : totalRowsAffected;
         }
         finally
         {
