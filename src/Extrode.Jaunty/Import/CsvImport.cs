@@ -614,8 +614,23 @@ public static class CsvImportExtensions
         if (process.ExitCode != 0)
             throw new InvalidOperationException($"sqlite3 import failed (exit code {process.ExitCode}): {stderr}");
 
+        ThrowIfCliRejectedImport(stderr);
+
         // sqlite3 doesn't report row count; count lines in file minus header
         return CountCsvRows(filePath, options.HasHeader, options.Delimiter, options.Quote, options.Encoding);
+    }
+
+    /// <summary>
+    /// Throws when the sqlite3 CLI answered a dot-command with its usage text. A CLI older than
+    /// 3.32.0 has no <c>.import --skip</c>, and older than 3.38.0 no <c>.import --schema</c>; before
+    /// 3.32.0 it prints "Usage: .import FILE TABLE", imports nothing and still exits 0, so the
+    /// exit code alone reported every row of the file as imported.
+    /// </summary>
+    internal static void ThrowIfCliRejectedImport(string stderr)
+    {
+        if (stderr.IndexOf("Usage:", StringComparison.Ordinal) >= 0)
+            throw new InvalidOperationException(
+                $"sqlite3 rejected the import command, so nothing was imported. The sqlite3 CLI import path needs sqlite3 3.32.0 or later (3.38.0 or later for a schema-qualified table): {stderr.Trim()}");
     }
 
     /// <summary>
