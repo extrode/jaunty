@@ -7,10 +7,6 @@ using Extrode.Jaunty.Fluent.Tests.Helpers;
 
 namespace Extrode.Jaunty.Fluent.Tests.Integration;
 
-/// <summary>
-/// The three- and four-table queries lacked the typed and mapper terminals the two-table query
-/// has, so adding a third join broke code that compiled at two tables.
-/// </summary>
 public class FluentJoin3And4TypedTerminalTests : IClassFixture<FluentDatabaseFixture>
 {
     private readonly FluentDatabaseFixture _fixture;

@@ -4,10 +4,6 @@ using Extrode.Jaunty.Fluent.Tests.Helpers;
 
 namespace Extrode.Jaunty.Fluent.Tests.Unit.Expressions;
 
-/// <summary>
-/// A repeated parameter name is its base plus a number, which can spell another column's name, and
-/// a NULL in a Contains collection was bound into the IN list, where it never matches a NULL row.
-/// </summary>
 public class ParameterNameCollisionTests : IDisposable
 {
     private readonly InMemoryDatabase _db = new();

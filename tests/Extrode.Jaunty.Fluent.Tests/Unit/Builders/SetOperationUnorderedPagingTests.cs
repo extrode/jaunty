@@ -6,10 +6,6 @@ using Extrode.Jaunty.Fluent.Tests.Helpers;
 
 namespace Extrode.Jaunty.Fluent.Tests.Unit.Builders;
 
-/// <summary>
-/// A paged set operation with no ORDER BY sent <c>A UNION B ORDER BY (SELECT NULL) OFFSET ...</c>
-/// to SQL Server, which rejects an ORDER BY item outside the select list of a compound statement.
-/// </summary>
 public class SetOperationUnorderedPagingTests : IClassFixture<FluentDatabaseFixture>
 {
     private readonly FluentDatabaseFixture _fixture;

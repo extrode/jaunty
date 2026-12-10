@@ -5,10 +5,6 @@ using Extrode.Jaunty.Fluent.Tests.Helpers;
 
 namespace Extrode.Jaunty.Fluent.Tests.Unit.Internals;
 
-/// <summary>
-/// An enum constant reached the IFormattable arm of FormatLiteral and came out as its member name,
-/// a bare identifier in the SQL.
-/// </summary>
 public class EnumLiteralTests : IDisposable
 {
     private readonly InMemoryDatabase _db = new();

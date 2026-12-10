@@ -3,10 +3,6 @@ using Extrode.Jaunty.Fluent.Tests.Helpers;
 
 namespace Extrode.Jaunty.Fluent.Tests.Unit.Expressions;
 
-/// <summary>
-/// A nullable <c>.Value</c> read names its column in OrderBy, join keys and INSERT lists, but the
-/// WHERE, JOIN and EXISTS predicate visitors rejected it as "a member of a column".
-/// </summary>
 public class NullableValueColumnTests : IDisposable
 {
     private readonly InMemoryDatabase _db = new();

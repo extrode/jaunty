@@ -3,10 +3,6 @@ using Extrode.Jaunty.Fluent.Tests.Helpers;
 
 namespace Extrode.Jaunty.Fluent.Tests.Unit.Builders;
 
-/// <summary>
-/// The First/Single terminals replaced a smaller caller-set <c>Take</c> with their own 1 or 2,
-/// so <c>Take(1).SelectSingle()</c> read two rows and threw, and <c>Take(0)</c> still returned a row.
-/// </summary>
 public class TakeBeforeFirstOrSingleTests : IDisposable
 {
     private readonly InMemoryDatabase _db = new();
