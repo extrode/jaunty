@@ -33,7 +33,7 @@ echo "== 2. branches"
 for b in chore/worker-r41-core-a chore/worker-r41-ext chore/worker-r41-fluent \
          fix/audit-r41 fix/audit-r41-core-b fix/audit-r41-f54-followup fix/sqlite-cli-kill-tree \
          fix/sqlite-cli-bom fix/sqlite-cli-stdin-close fix/deps-same-major chore/deps-2026-12 \
-         chore/boomerang-mirror fix/review-2026-12-10-1; do
+         chore/boomerang-mirror fix/review-2026-12-10-1 fix/aot-sqlclient-8; do
   if git rev-parse --verify --quiet "refs/heads/$b" >/dev/null; then run git branch -d "$b"; else echo "skip: $b gone"; fi
 done
 
