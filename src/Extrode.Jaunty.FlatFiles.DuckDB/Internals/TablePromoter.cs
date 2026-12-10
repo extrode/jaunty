@@ -157,7 +157,7 @@ internal static class TablePromoter
     /// already has one: DuckDB.NET throws <see cref="InvalidOperationException"/> for a second
     /// <c>BeginTransaction</c> and has no public way to ask whether one is open.
     /// </summary>
-    private static DuckDBTransaction? TryBeginOwnTransaction(DuckDBConnection connection)
+    internal static DuckDBTransaction? TryBeginOwnTransaction(DuckDBConnection connection)
     {
         try
         {
