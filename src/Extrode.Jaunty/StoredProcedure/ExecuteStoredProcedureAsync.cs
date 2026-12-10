@@ -61,6 +61,7 @@ public static partial class Jaunty
     /// Console.WriteLine($"Total products: {totalCount}");
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <seealso cref="SpParameters"/>
     /// <seealso cref="ExecuteStoredProcedure{T}(IDbConnection, string, SpParameters, CommandOptions{T})"/>
     public static ValueTask<List<T>> ExecuteStoredProcedureAsync<T>(this IDbConnection connection, string procedureName, SpParameters? parameters, CommandOptions<T> options = default, CancellationToken cancellationToken = default) where T : new()
@@ -116,7 +117,7 @@ public static partial class Jaunty
     /// </code>
     /// </example>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when the stored procedure returns no results.
+    /// Thrown when the connection is not a <see cref="DbConnection"/>, or when the stored procedure returns no results.
     /// </exception>
     /// <seealso cref="SpParameters"/>
     /// <seealso cref="ExecuteStoredProcedureFirst{T}(IDbConnection, string, SpParameters, CommandOptions{T})"/>
@@ -172,6 +173,7 @@ public static partial class Jaunty
     /// }
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <seealso cref="SpParameters"/>
     /// <seealso cref="ExecuteStoredProcedureFirstOrDefault{T}(IDbConnection, string, SpParameters, CommandOptions{T})"/>
     public static ValueTask<T?> ExecuteStoredProcedureFirstOrDefaultAsync<T>(this IDbConnection connection, string procedureName, SpParameters? parameters, CommandOptions<T> options = default, CancellationToken cancellationToken = default) where T : new()
@@ -220,6 +222,7 @@ public static partial class Jaunty
     /// decimal avgPrice = parameters.Get&lt;decimal&gt;("AveragePrice");
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <seealso cref="SpParameters"/>
     /// <seealso cref="ExecuteStoredProcedureScalar{T}(IDbConnection, string, SpParameters, CommandOptions{T})"/>
     public static ValueTask<T> ExecuteStoredProcedureScalarAsync<T>(this IDbConnection connection, string procedureName, SpParameters? parameters, CommandOptions<T> options = default, CancellationToken cancellationToken = default)
@@ -263,6 +266,7 @@ public static partial class Jaunty
     /// int rowsUpdated = parameters.Get&lt;int&gt;("RowsUpdated");
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <seealso cref="SpParameters"/>
     /// <seealso cref="ExecuteStoredProcedureNonQuery(IDbConnection, string, SpParameters, CommandOptions)"/>
     public static ValueTask<int> ExecuteStoredProcedureNonQueryAsync(this IDbConnection connection, string procedureName, SpParameters? parameters, CommandOptions options = default, CancellationToken cancellationToken = default)
@@ -283,6 +287,7 @@ public static partial class Jaunty
     /// <returns>A list of the mapped result rows.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="procedureName"/> is empty or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <remarks>
     /// AUD-R38-060. Without this overload <c>(name, parameters, cancellationToken)</c> could not bind
     /// to the <see cref="SpParameters"/> overload, whose third parameter is the options struct, so it
@@ -305,7 +310,7 @@ public static partial class Jaunty
     /// <returns>The first result row.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="procedureName"/> is empty or whitespace.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the stored procedure returns no rows.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>, or when the stored procedure returns no rows.</exception>
     /// <remarks>
     /// AUD-R38-060. Without this overload <c>(name, parameters, cancellationToken)</c> could not bind
     /// to the <see cref="SpParameters"/> overload, whose third parameter is the options struct, so it
@@ -328,6 +333,7 @@ public static partial class Jaunty
     /// <returns>The first result row, or <see langword="default"/> when the procedure returns no rows.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="procedureName"/> is empty or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <remarks>
     /// AUD-R38-060. Without this overload <c>(name, parameters, cancellationToken)</c> could not bind
     /// to the <see cref="SpParameters"/> overload, whose third parameter is the options struct, so it
@@ -350,6 +356,7 @@ public static partial class Jaunty
     /// <returns>The first column of the first row, converted to the requested type.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="procedureName"/> is empty or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <remarks>
     /// AUD-R38-060. Without this overload <c>(name, parameters, cancellationToken)</c> could not bind
     /// to the <see cref="SpParameters"/> overload, whose third parameter is the options struct, so it
@@ -371,6 +378,7 @@ public static partial class Jaunty
     /// <returns>The number of rows affected.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> or <paramref name="procedureName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="procedureName"/> is empty or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the connection is not a <see cref="DbConnection"/>.</exception>
     /// <remarks>
     /// AUD-R38-060. Without this overload <c>(name, parameters, cancellationToken)</c> could not bind
     /// to the <see cref="SpParameters"/> overload, whose third parameter is the options struct, so it
@@ -402,6 +410,8 @@ public static partial class Jaunty
         // is a more specific reference type), so treat null the same as "no parameters" instead of
         // throwing - matches the zero-parameter convenience overload's behavior.
         SpParameters spParameters = parameters ?? new SpParameters();
+        if (connection is not DbConnection dbConnection)
+            throw new InvalidOperationException("Async connection requires a DbConnection or its subclass");
 
         // AUD-R25: these SpParameters overloads built and ran their commands by hand and invoked
         // neither the interceptor pipeline nor JauntyConfig.Logger, while the identically-named
@@ -416,16 +426,13 @@ public static partial class Jaunty
             spParameters,
             connection,
             CommandType.StoredProcedure,
-            () => ExecuteWithOutputParametersCoreAsync(connection, procedureName, spParameters, options, handler, cancellationToken),
+            () => ExecuteWithOutputParametersCoreAsync(dbConnection, procedureName, spParameters, options, handler, cancellationToken),
             cancellationToken);
     }
 
-    private static async ValueTask<TResult> ExecuteWithOutputParametersCoreAsync<TResult>(IDbConnection connection, string procedureName, SpParameters parameters,
+    private static async ValueTask<TResult> ExecuteWithOutputParametersCoreAsync<TResult>(DbConnection dbConnection, string procedureName, SpParameters parameters,
         CommandOptions options, Func<IDataReader, SpParameters, CancellationToken, Task<TResult>> handler, CancellationToken cancellationToken)
     {
-        if (connection is not DbConnection dbConnection)
-            throw new InvalidOperationException("Async connection requires a DbConnection or its subclass");
-
         bool wasClosed = dbConnection.State == ConnectionState.Closed;
 
         try
@@ -494,6 +501,8 @@ public static partial class Jaunty
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         SpParameters spParameters = parameters ?? new SpParameters();
+        if (connection is not DbConnection dbConnection)
+            throw new InvalidOperationException("Async connection requires a DbConnection or its subclass");
 
         // See ExecuteWithOutputParametersAsync for why this wrapper exists (AUD-R25).
         return CommandObservation.ExecuteAsync(
@@ -501,15 +510,12 @@ public static partial class Jaunty
             spParameters,
             connection,
             CommandType.StoredProcedure,
-            () => ExecuteScalarWithOutputParametersCoreAsync<T>(connection, procedureName, spParameters, options, cancellationToken),
+            () => ExecuteScalarWithOutputParametersCoreAsync<T>(dbConnection, procedureName, spParameters, options, cancellationToken),
             cancellationToken);
     }
 
-    private static async ValueTask<T> ExecuteScalarWithOutputParametersCoreAsync<T>(IDbConnection connection, string procedureName, SpParameters parameters, CommandOptions options, CancellationToken cancellationToken)
+    private static async ValueTask<T> ExecuteScalarWithOutputParametersCoreAsync<T>(DbConnection dbConnection, string procedureName, SpParameters parameters, CommandOptions options, CancellationToken cancellationToken)
     {
-        if (connection is not DbConnection dbConnection)
-            throw new InvalidOperationException("Async connection requires a DbConnection or its subclass");
-
         bool wasClosed = dbConnection.State == ConnectionState.Closed;
 
         try
@@ -570,6 +576,8 @@ public static partial class Jaunty
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         SpParameters spParameters = parameters ?? new SpParameters();
+        if (connection is not DbConnection dbConnection)
+            throw new InvalidOperationException("Async connection requires a DbConnection or its subclass");
 
         // See ExecuteWithOutputParametersAsync for why this wrapper exists (AUD-R25).
         return CommandObservation.ExecuteAsync(
@@ -577,15 +585,12 @@ public static partial class Jaunty
             spParameters,
             connection,
             CommandType.StoredProcedure,
-            () => ExecuteNonQueryWithOutputParametersCoreAsync(connection, procedureName, spParameters, options, cancellationToken),
+            () => ExecuteNonQueryWithOutputParametersCoreAsync(dbConnection, procedureName, spParameters, options, cancellationToken),
             cancellationToken);
     }
 
-    private static async ValueTask<int> ExecuteNonQueryWithOutputParametersCoreAsync(IDbConnection connection, string procedureName, SpParameters parameters, CommandOptions options, CancellationToken cancellationToken)
+    private static async ValueTask<int> ExecuteNonQueryWithOutputParametersCoreAsync(DbConnection dbConnection, string procedureName, SpParameters parameters, CommandOptions options, CancellationToken cancellationToken)
     {
-        if (connection is not DbConnection dbConnection)
-            throw new InvalidOperationException("Async connection requires a DbConnection or its subclass");
-
         bool wasClosed = dbConnection.State == ConnectionState.Closed;
 
         try

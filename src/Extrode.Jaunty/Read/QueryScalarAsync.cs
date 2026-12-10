@@ -40,6 +40,11 @@ public static partial class Jaunty
     ///     cts.Token);
     /// </code>
     /// </example>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> or <paramref name="sql"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     /// <seealso cref="QueryScalarAsync{T}(IDbConnection, string, object, CancellationToken)"/>
     /// <seealso cref="QueryScalar{T}(IDbConnection, string)"/>
     /// <seealso cref="ExecuteScalarAsync{T}(IDbConnection, string, CancellationToken)"/>
@@ -87,8 +92,12 @@ public static partial class Jaunty
     ///     new { CategoryId = 5 });
     /// </code>
     /// </example>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/>, <paramref name="sql"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// Thrown when parameter count doesn't match the SQL.
+    /// Thrown when <paramref name="sql"/> is empty or whitespace, or when parameter count doesn't match the SQL.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
     /// </exception>
     /// <seealso cref="QueryScalarAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryScalar{T}(IDbConnection, string, object)"/>
@@ -146,6 +155,11 @@ public static partial class Jaunty
     ///     CommandOptions&lt;long&gt;.WithTimeout(30));
     /// </code>
     /// </example>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> or <paramref name="sql"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     /// <seealso cref="CommandOptions{T}"/>
     /// <seealso cref="QueryScalarAsync{T}(IDbConnection, string, CancellationToken)"/>
     public static ValueTask<T> QueryScalarAsync<T>(this IDbConnection connection, string sql, CommandOptions<T> options, CancellationToken cancellationToken = default)
@@ -197,8 +211,12 @@ public static partial class Jaunty
     ///     CommandOptions&lt;long&gt;.WithTransaction(tx));
     /// </code>
     /// </example>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/>, <paramref name="sql"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// Thrown when parameter count doesn't match the SQL.
+    /// Thrown when <paramref name="sql"/> is empty or whitespace, or when parameter count doesn't match the SQL.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
     /// </exception>
     /// <seealso cref="QueryScalarAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="CommandOptions{T}"/>

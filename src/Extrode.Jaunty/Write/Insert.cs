@@ -58,7 +58,7 @@ public static partial class Jaunty
     /// public class Product
     /// {
     ///     [Key]
-    ///     [DatabaseGenerated(DatabaseGeneratedOptions.Identity)]
+    ///     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     ///     public int Id { get; set; }
     ///     
     ///     public string Name { get; set; }

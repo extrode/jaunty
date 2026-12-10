@@ -47,9 +47,7 @@ public static partial class Jaunty
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns no results, or when a property has no matching column.
     /// </exception>
-    /// <exception cref="ArgumentException">
-    /// Thrown when the number of provided parameters doesn't match the SQL.
-    /// </exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace.</exception>
     /// <seealso cref="QueryFirstOrDefault{T}(IDbConnection, string)"/>
     /// <seealso cref="QuerySingle{T}(IDbConnection, string)"/>
     /// <seealso cref="QueryFirstAsync{T}(IDbConnection, string, CancellationToken)"/>
@@ -139,7 +137,7 @@ public static partial class Jaunty
     /// // Get first product with transaction
     /// using var tx = connection.BeginTransaction();
     /// var product = connection.QueryFirst&lt;Product&gt;(
-    ///     "SELECT * FROM products WHERE id = @Id",
+    ///     "SELECT * FROM products ORDER BY price ASC",
     ///     CommandOptions&lt;Product&gt;.WithTransaction(tx));
     /// </code>
     /// </example>

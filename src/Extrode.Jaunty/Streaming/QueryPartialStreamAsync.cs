@@ -57,6 +57,9 @@ public static partial class Jaunty
     /// }
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, object, CancellationToken)"/>
     /// <seealso cref="QueryStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryPartialAsync{T}(IDbConnection, string, CancellationToken)"/>
@@ -110,6 +113,9 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
     /// </exception>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, object, CommandOptions{T}, CancellationToken)"/>
@@ -166,6 +172,9 @@ public static partial class Jaunty
     /// }
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     /// <seealso cref="CommandOptions{T}"/>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
     public static IAsyncEnumerable<T> QueryPartialStreamAsync<T>(this IDbConnection connection, string sql, CommandOptions<T> options, CancellationToken cancellationToken = default) where T : new()
@@ -223,6 +232,9 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
     /// </exception>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="CommandOptions{T}"/>

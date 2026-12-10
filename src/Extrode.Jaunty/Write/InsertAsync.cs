@@ -22,18 +22,25 @@ public static partial class Jaunty
     /// </returns>
     /// <remarks>
     /// <para>
-    /// This method automatically detects the primary key property (named <c>Id</c> or <c>EntityNameId</c>) 
-    /// and populates it after the insert if it's an identity column.
+    /// A property marked <c>[DatabaseGenerated(DatabaseGeneratedOption.Identity)]</c> is treated as
+    /// the identity column: it is left out of the INSERT and its generated value is returned.
+    /// A property named <c>Id</c> or <c>{TypeName}Id</c> without that attribute is treated as an
+    /// identity <strong>on the source-generated path only</strong>. The reflection path infers it as
+    /// the key but not as an identity, so it sends the property's value on INSERT and this method
+    /// returns <c>1</c> (rows affected). Mark the property with the attribute to get the same
+    /// behaviour on both paths; see <see cref="Insert{T}(IDbConnection, T)"/>.
     /// </para>
     /// <para>
-    /// For entities implementing <c>IEntity</c> or <c>IEntity&lt;T&gt;</c>, the Id property is 
-    /// automatically populated with the generated identity value.
+    /// The generated value is written back to the entity only for entities implementing <c>IEntity</c>
+    /// or <c>IEntity&lt;T&gt;</c> with a numeric key. For other entities, use the returned value.
     /// </para>
     /// </remarks>
     /// <example>
     /// <code>
     /// public class Product
     /// {
+    ///     [Key]
+    ///     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     ///     public int Id { get; set; }
     ///     public string Name { get; set; }
     ///     public decimal Price { get; set; }
@@ -41,10 +48,10 @@ public static partial class Jaunty
     /// 
     /// // Insert a new product
     /// var product = new Product { Name = "Widget", Price = 19.99m };
-    /// var id = await connection.InsertAsync(product);
+    /// long id = await connection.InsertAsync(product);
     /// 
-    /// // product.Id is now populated with the generated identity value
-    /// Console.WriteLine($"Inserted product with ID: {product.Id}");
+    /// // The generated identity value is returned
+    /// Console.WriteLine($"Inserted product with ID: {id}");
     /// </code>
     /// </example>
     /// <seealso cref="Insert{T}(IDbConnection, T)"/>

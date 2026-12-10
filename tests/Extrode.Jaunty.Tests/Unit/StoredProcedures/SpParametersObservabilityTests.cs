@@ -4,6 +4,7 @@ using System.Data.Common;
 using Extrode.Jaunty.Configuration;
 using Extrode.Jaunty.Interceptors;
 using Extrode.Jaunty.StoredProcedure;
+using Extrode.Jaunty.Tests.Helpers;
 
 using Xunit;
 
@@ -316,6 +317,45 @@ public class SpParametersObservabilityTests : IDisposable
 
         Assert.Equal(2, rows);
         Assert.Equal(Procedure, Assert.Single(_logged).Sql);
+    }
+
+    [Fact]
+    public void ExecuteStoredProcedureAsync_WithNonDbConnection_ThrowsBeforeInterception()
+    {
+        var connection = new IDbConnectionWrapper(new StubDbConnection());
+
+        Assert.Throws<InvalidOperationException>(
+            () => { _ = connection.ExecuteStoredProcedureAsync<Row>(Procedure, NewParameters()); });
+
+        Assert.Empty(_interceptor.Executing);
+        Assert.Empty(_interceptor.Failed);
+        Assert.Empty(_logged);
+    }
+
+    [Fact]
+    public void ExecuteStoredProcedureScalarAsync_WithNonDbConnection_ThrowsBeforeInterception()
+    {
+        var connection = new IDbConnectionWrapper(new StubDbConnection { ScalarResult = 7 });
+
+        Assert.Throws<InvalidOperationException>(
+            () => { _ = connection.ExecuteStoredProcedureScalarAsync<int>(Procedure, NewParameters()); });
+
+        Assert.Empty(_interceptor.Executing);
+        Assert.Empty(_interceptor.Failed);
+        Assert.Empty(_logged);
+    }
+
+    [Fact]
+    public void ExecuteStoredProcedureNonQueryAsync_WithNonDbConnection_ThrowsBeforeInterception()
+    {
+        var connection = new IDbConnectionWrapper(new StubDbConnection { RowsAffected = 1 });
+
+        Assert.Throws<InvalidOperationException>(
+            () => { _ = connection.ExecuteStoredProcedureNonQueryAsync(Procedure, new SpParameters()); });
+
+        Assert.Empty(_interceptor.Executing);
+        Assert.Empty(_interceptor.Failed);
+        Assert.Empty(_logged);
     }
 
     // ---------------------------------------------------------------------------
