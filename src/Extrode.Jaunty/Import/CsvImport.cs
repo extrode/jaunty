@@ -1013,7 +1013,7 @@ public static class CsvImportExtensions
                 return CountCsvRows(filePath, options.HasHeader, options.Delimiter, options.Quote, options.Encoding);
             }
 
-            RequireCopyImportProvider(connection);
+            RequireCopyImportProvider(connection, asyncPath: true);
 
             // AUD-R30: see the sync sibling - the server opens the file on this branch, so a
             // non-default Encoding must be rejected rather than silently discarded.
@@ -1068,9 +1068,11 @@ public static class CsvImportExtensions
     /// </para>
     /// </remarks>
     // internal, not private, so the tests can reach the guard without a reachable server.
-    internal static void RequireCopyImportProvider(IDbConnection connection)
+    internal static void RequireCopyImportProvider(IDbConnection connection, bool asyncPath = false)
     {
-        if (JauntyConfig.CopyImportFactory is not null)
+        // The async import tries CopyImportFactoryAsync first, so either factory counts there.
+        if (JauntyConfig.CopyImportFactory is not null
+            || (asyncPath && JauntyConfig.CopyImportFactoryAsync is not null))
             return;
 
         string typeName = connection.GetType().FullName ?? string.Empty;
@@ -1085,8 +1087,8 @@ public static class CsvImportExtensions
             "Extrode.Jaunty core declares no dependency on a database driver, so it cannot open " +
             "COPY ... FROM STDIN itself; earlier versions reached Npgsql by reflection, which broke " +
             "silently when trimmed. To use the server-side path instead - where the database server " +
-            "opens the file, not this process - set JauntyConfig.CopyImportFactory to a factory that " +
-            "returns null.");
+            "opens the file, not this process - set JauntyConfig.CopyImportFactory, and " +
+            "CopyImportFactoryAsync for ImportCsvAsync, to factories that return null.");
     }
 
     // =============================================

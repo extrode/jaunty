@@ -132,6 +132,20 @@ public class CopyImportProviderTests : IDisposable
     }
 
     [Fact]
+    public void OnTheAsyncPathAnAsyncFactoryAloneSatisfiesTheGuard()
+    {
+        JauntyConfig.Reconfigure(jc =>
+        {
+            jc.CopyImportFactory = null;
+            jc.CopyImportFactoryAsync = (_, _, _) => new ValueTask<ICopyImportWriter?>((ICopyImportWriter?)null);
+        });
+        using var connection = new NpgsqlConnection("Host=localhost");
+
+        CsvImportExtensions.RequireCopyImportProvider(connection, asyncPath: true);
+        Assert.Throws<InvalidOperationException>(() => CsvImportExtensions.RequireCopyImportProvider(connection));
+    }
+
+    [Fact]
     public void TheImportPathCarriesNoReflectionAnyMore()
     {
         string source = File.ReadAllText(FindCsvImportSource());
