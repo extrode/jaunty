@@ -40,40 +40,40 @@ namespace Extrode.Jaunty.Fluent;
 /// </remarks>
 public interface IPagedClause<T> : IFromClause<T> where T : new()
 {
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.Where(string, object)"/>
     new IPagedWhereClause<T> Where(string column, object? value);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.Where(Expression{Func{T, bool}})"/>
     new IPagedWhereClause<T> Where(Expression<Func<T, bool>> predicate);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereRaw(string)"/>
     new IPagedWhereClause<T> WhereRaw(string rawSql);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereRaw(string, object)"/>
     new IPagedWhereClause<T> WhereRaw(string rawSql, object parameters);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereIn{TValue}(Expression{Func{T, TValue}}, IEnumerable{TValue})"/>
     new IPagedWhereClause<T> WhereIn<TValue>(Expression<Func<T, TValue>> selector, IEnumerable<TValue> values);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereNotIn{TValue}(Expression{Func{T, TValue}}, IEnumerable{TValue})"/>
     new IPagedWhereClause<T> WhereNotIn<TValue>(Expression<Func<T, TValue>> selector, IEnumerable<TValue> values);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereBetween{TValue}(Expression{Func{T, TValue}}, TValue, TValue)"/>
     new IPagedWhereClause<T> WhereBetween<TValue>(Expression<Func<T, TValue>> selector, TValue from, TValue to);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereNotBetween{TValue}(Expression{Func{T, TValue}}, TValue, TValue)"/>
     new IPagedWhereClause<T> WhereNotBetween<TValue>(Expression<Func<T, TValue>> selector, TValue from, TValue to);
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereExists{TSubquery}(Expression{Func{T, TSubquery, bool}})"/>
     new IPagedWhereClause<T> WhereExists<TSubquery>(Expression<Func<T, TSubquery, bool>> predicate) where TSubquery : new();
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereNotExists{TSubquery}(Expression{Func{T, TSubquery, bool}})"/>
     new IPagedWhereClause<T> WhereNotExists<TSubquery>(Expression<Func<T, TSubquery, bool>> predicate) where TSubquery : new();
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereInSubquery{TValue, TSubquery}(Expression{Func{T, TValue}}, Expression{Func{TSubquery, TValue}}, IQueryTerminal{TSubquery})"/>
     new IPagedWhereClause<T> WhereInSubquery<TValue, TSubquery>(Expression<Func<T, TValue>> selector, Expression<Func<TSubquery, TValue>> subquerySelector, IQueryTerminal<TSubquery> subquery) where TSubquery : new();
 
-    /// <inheritdoc cref="IFromClause{T}"/>
+    /// <inheritdoc cref="IFromClause{T}.WhereNotInSubquery{TValue, TSubquery}(Expression{Func{T, TValue}}, Expression{Func{TSubquery, TValue}}, IQueryTerminal{TSubquery})"/>
     new IPagedWhereClause<T> WhereNotInSubquery<TValue, TSubquery>(Expression<Func<T, TValue>> selector, Expression<Func<TSubquery, TValue>> subquerySelector, IQueryTerminal<TSubquery> subquery) where TSubquery : new();
 
     /// <inheritdoc cref="IFromClause{T}.Distinct"/>
