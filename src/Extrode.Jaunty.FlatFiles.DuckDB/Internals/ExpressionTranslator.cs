@@ -360,6 +360,11 @@ internal static class ExpressionTranslator
         if (comparer is null || StringComparer.Ordinal.Equals(comparer) || ReferenceEquals(comparer, EqualityComparer<string>.Default))
             return false;
 
+        // AUD-R42 F07: EqualityComparer<T>.Default for a non-string T (an int id list, say) is
+        // also what IN already does, so it translates like a null comparer instead of throwing.
+        if (IsDefaultEqualityComparer(comparer))
+            return false;
+
         // Equals rather than reference identity: the culture-aware properties hand out a new
         // comparer on each read.
         if (StringComparer.OrdinalIgnoreCase.Equals(comparer)
@@ -371,6 +376,29 @@ internal static class ExpressionTranslator
             $"Contains with the comparer '{comparer.GetType().Name}' has no SQL equivalent in flat file predicates. " +
             "Use the default or an ordinal comparer, or one of StringComparer's ignore-case comparers.");
     }
+
+    /// <summary>
+    /// Whether <paramref name="comparer"/> is the <c>EqualityComparer&lt;T&gt;.Default</c> of the
+    /// <c>EqualityComparer&lt;T&gt;</c> it derives from. Walks the comparer's own (already closed)
+    /// base types rather than constructing one, so no dynamic code is needed.
+    /// </summary>
+    private static bool IsDefaultEqualityComparer(object comparer)
+    {
+        for (Type? type = comparer.GetType().BaseType; type is not null; type = type.BaseType)
+        {
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(EqualityComparer<>))
+                // AOT-SAFE: FlatFiles.DuckDB is reflection-based by design and on no AOT publish path; reads the public static Default of a closed type the comparer already derives from.
+                return ReferenceEquals(comparer, GetDefaultProperty(type)?.GetValue(null));
+        }
+
+        return false;
+    }
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070",
+        Justification = "EqualityComparer<T>.Default is public and referenced by every EqualityComparer<T> user; a trimmed property yields null and the comparer is rejected as before.")]
+    private static PropertyInfo? GetDefaultProperty(Type equalityComparerType) =>
+        // AOT-SAFE: FlatFiles.DuckDB is reflection-based by design and on no AOT publish path; see IsDefaultEqualityComparer.
+        equalityComparerType.GetProperty(nameof(EqualityComparer<object>.Default), BindingFlags.Public | BindingFlags.Static);
 
     /// <summary>
     /// AUD-R38-019: C# promotes a char or enum operand to int, so <c>x.Grade == 'A'</c> arrives as

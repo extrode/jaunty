@@ -194,6 +194,33 @@ public class ExpressionTranslatorStoredFormTests : IDisposable
     }
 
     [Fact]
+    public void InClause_WithTheDefaultComparerOfANonStringType_TranslatesLikeNoComparer()
+    {
+        List<int> ids = [1, 2];
+
+        var (sql, values) = Translate<GradedRow>(r => ids.Contains(r.Id, EqualityComparer<int>.Default));
+
+        Assert.Equal("\"Id\" IN ($1, $2)", sql);
+        Assert.Equal(new object?[] { 1, 2 }, values);
+    }
+
+    [Fact]
+    public void InClause_WithANonDefaultComparerOfANonStringType_IsRejected()
+    {
+        List<int> ids = [1, 2];
+
+        Assert.Throws<NotSupportedException>(() =>
+            Translate<GradedRow>(r => ids.Contains(r.Id, new ModuloComparer())));
+    }
+
+    private sealed class ModuloComparer : IEqualityComparer<int>
+    {
+        public bool Equals(int x, int y) => x % 10 == y % 10;
+
+        public int GetHashCode(int obj) => obj % 10;
+    }
+
+    [Fact]
     public void InClause_WithAnyOtherComparer_IsRejected()
     {
         string[] names = ["ALICE"];
@@ -205,6 +232,40 @@ public class ExpressionTranslatorStoredFormTests : IDisposable
         Assert.EndsWith(
             "has no SQL equivalent in flat file predicates. Use the default or an ordinal comparer, or one of StringComparer's ignore-case comparers.",
             ex.Message);
+    }
+
+    [Fact]
+    public void Update_SetsAStringStoredEnumAndACharInTheirStoredForm()
+    {
+        Assert.Equal(1, _db.Update<GradedRow>(r => r.Id == 1, r => r.State, Status.Closed));
+        Assert.Equal(1, _db.Update<GradedRow>(r => r.Id == 2, r => r.Grade, 'A'));
+
+        Assert.Equal(3, _db.Delete<GradedRow>(r => r.State == Status.Closed && r.Grade == 'A'));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SetsAStringStoredEnumAndACharInTheirStoredForm()
+    {
+        Assert.Equal(1, await _db.UpdateAsync<GradedRow>(r => r.Id == 1, r => r.State, Status.Closed));
+        Assert.Equal(1, await _db.UpdateAsync<GradedRow>(r => r.Id == 2, r => r.Grade, 'A'));
+
+        Assert.Equal(3, _db.Delete<GradedRow>(r => r.State == Status.Closed && r.Grade == 'A'));
+    }
+
+    [Fact]
+    public void Update_SetsANumericStoredEnumAsItsNumber()
+    {
+        Assert.Equal(1, _db.Update<GradedRow>(r => r.Id == 1, r => r.Code, Status.Closed));
+
+        Assert.Equal(3, _db.Delete<GradedRow>(r => r.Code == Status.Closed));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SetsANumericStoredEnumAsItsNumber()
+    {
+        Assert.Equal(1, await _db.UpdateAsync<GradedRow>(r => r.Id == 1, r => r.Code, Status.Closed));
+
+        Assert.Equal(3, _db.Delete<GradedRow>(r => r.Code == Status.Closed));
     }
 
     [Fact]

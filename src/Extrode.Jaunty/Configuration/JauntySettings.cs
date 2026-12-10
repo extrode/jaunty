@@ -29,6 +29,7 @@ internal sealed class JauntySettings
         ReflectionMultiMapperResolverN = from.ReflectionMultiMapperResolverN;
         SpecialTypeMapperResolver = from.SpecialTypeMapperResolver;
         CopyImportFactory = from.CopyImportFactory;
+        CopyImportFactoryAsync = from.CopyImportFactoryAsync;
         DefaultEnumStorage = from.DefaultEnumStorage;
         TypeHandlers = from.TypeHandlers.ToArray();
     }
@@ -45,6 +46,7 @@ internal sealed class JauntySettings
     internal Func<Type[], IDataReader, Action<object, IDataRecord>[]>? ReflectionMultiMapperResolverN { get; }
     internal Func<Type, IDataReader, object>? SpecialTypeMapperResolver { get; }
     internal CopyImportFactory? CopyImportFactory { get; }
+    internal CopyImportFactoryAsync? CopyImportFactoryAsync { get; }
     internal EnumStorage DefaultEnumStorage { get; }
     internal KeyValuePair<Type, ITypeHandler>[] TypeHandlers { get; }
 
@@ -68,6 +70,7 @@ internal sealed class JauntySettings
             || !Equals(ReflectionMultiMapperResolverN, other.ReflectionMultiMapperResolverN)
             || !Equals(SpecialTypeMapperResolver, other.SpecialTypeMapperResolver)
             || !Equals(CopyImportFactory, other.CopyImportFactory)
+            || !Equals(CopyImportFactoryAsync, other.CopyImportFactoryAsync)
             || DefaultEnumStorage != other.DefaultEnumStorage
             || TypeHandlers.Length != other.TypeHandlers.Length)
             return false;

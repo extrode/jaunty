@@ -21,10 +21,15 @@ namespace Extrode.Jaunty.Tests.Integration.Import;
 public class CopyImportProviderTests : IDisposable
 {
     private readonly CopyImportFactory? _previousFactory = JauntyConfig.CopyImportFactory;
+    private readonly CopyImportFactoryAsync? _previousAsyncFactory = JauntyConfig.CopyImportFactoryAsync;
 
     public void Dispose()
     {
-        JauntyConfig.Reconfigure(jc => jc.CopyImportFactory = _previousFactory);
+        JauntyConfig.Reconfigure(jc =>
+        {
+            jc.CopyImportFactory = _previousFactory;
+            jc.CopyImportFactoryAsync = _previousAsyncFactory;
+        });
         GC.SuppressFinalize(this);
     }
 
@@ -36,6 +41,37 @@ public class CopyImportProviderTests : IDisposable
         JauntyConfig.Reconfigure(jc => jc.UseNpgsqlCopy());
 
         Assert.NotNull(JauntyConfig.CopyImportFactory);
+    }
+
+    [Fact]
+    public void UseInstallsAnAsyncFactory()
+    {
+        JauntyConfig.Reconfigure(jc => jc.CopyImportFactoryAsync = null);
+
+        JauntyConfig.Reconfigure(jc => jc.UseNpgsqlCopy());
+
+        Assert.NotNull(JauntyConfig.CopyImportFactoryAsync);
+    }
+
+    [Fact]
+    public async Task TheNpgsqlAsyncFactoryDeclinesConnectionsItDoesNotOwn()
+    {
+        JauntyConfig.Reconfigure(jc => jc.UseNpgsqlCopy());
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+
+        ICopyImportWriter? writer = await JauntyConfig.CopyImportFactoryAsync!(connection, "COPY x FROM STDIN", CancellationToken.None);
+
+        Assert.Null(writer);
+    }
+
+    [Fact]
+    public async Task TheNpgsqlAsyncFactoryAcceptsAnNpgsqlConnection()
+    {
+        JauntyConfig.Reconfigure(jc => jc.UseNpgsqlCopy());
+        using var connection = new NpgsqlConnection("Host=localhost");
+
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+            await JauntyConfig.CopyImportFactoryAsync!(connection, "COPY x FROM STDIN", CancellationToken.None));
     }
 
     [Fact]

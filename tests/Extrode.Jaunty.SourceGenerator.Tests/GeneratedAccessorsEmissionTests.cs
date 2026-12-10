@@ -142,6 +142,7 @@ public class GeneratedAccessorsEmissionTests
     [Theory]
     [InlineData("public record HandRolled : IMapped<HandRolled> { public static HandRolled ReadEntity(IDataReader reader) => new HandRolled(); }", "IMapped<HandRolled> by hand")]
     [InlineData("public record class HandRolled { public static void BindInsert(IDbCommand command, HandRolled entity) { } }", "BindInsert by convention")]
+    [InlineData("#nullable enable\npublic record class HandRolled { public static void BindInsert(IDbCommand? command, HandRolled entity) { } }", "BindInsert by convention")]
     public void AHandWrittenRecord_ReportsJAUNTYGEN002(string declaration, string supplies)
     {
         ImmutableArray<Diagnostic> diagnostics = RunGenerator($$"""

@@ -628,6 +628,28 @@ public class ParameterRootingEmissionTests
         Assert.Empty(diagnostics.Where(d => d.Id == "JAUNTYGEN003"));
     }
 
+    [Theory]
+    [InlineData("new Args { Id = 1 }")]
+    [InlineData("new { A = new Args() }")]
+    public void ATypeNestedInAnOpenGenericType_IsReportedNotRooted(string argument)
+    {
+        var result = RunGenerator(Consumer(
+            "",
+            $$"""
+            public class Repo<T>
+            {
+                public class Args { public int Id { get; set; } }
+
+                public void Load(IDbConnection connection)
+                    => connection.Execute("DELETE FROM t WHERE id = @Id", {{argument}});
+            }
+            """));
+
+        Assert.Single(result.Diagnostics, d => d.Id == "JAUNTYGEN003");
+        Assert.DoesNotContain("Repo<T>", result.Source, StringComparison.Ordinal);
+        Assert.Empty(result.CompileErrors);
+    }
+
     private static (string Source, ImmutableArray<Diagnostic> Diagnostics, IEnumerable<Diagnostic> CompileErrors) RunGenerator(string source)
     {
         var compilation = CSharpCompilation.Create(

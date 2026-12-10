@@ -197,30 +197,14 @@ public class SensitiveParameterMaskingTests
         Assert.DoesNotContain("hunter2", line, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// The known limitation, pinned deliberately rather than left to be discovered. Word matching
-    /// needs a boundary to find, and an unbroken single-case run has none: <c>USERPASSWORD</c> is
-    /// indistinguishable from one long word. Every boundary-bearing spelling of the same column -
-    /// <c>USER_PASSWORD</c>, <c>UserPassword</c>, <c>user_password</c> - does match. A schema that
-    /// runs words together needs the name added explicitly.
-    ///
-    /// <para>
-    /// Substring matching would cover this case, at the cost of masking <c>TOKENIZERVERSION</c> and
-    /// every other embedded run. This is the side of that trade that keeps the log readable. Note
-    /// the escape hatch has to be spelled the same unbroken way - adding "UserPassword" does not
-    /// help, because that splits into two words and the candidate is one.
-    /// </para>
-    /// </summary>
     [Fact]
-    public async Task AnUnbrokenSingleCaseRunIsNotMatchedUnlessAddedVerbatim()
+    public async Task AnUnbrokenSingleCaseRunMatchesTheMultiWordNameItSpells()
     {
         var parameters = new Dictionary<string, object?> { ["USERPASSWORD"] = "hunter2" };
 
-        Assert.Contains("hunter2", await LogLineFor(parameters), StringComparison.Ordinal);
-
         var splitName = new LoggingConfiguration();
         splitName.SensitiveParameterNames.Add("UserPassword");
-        Assert.Contains("hunter2", await LogLineFor(parameters, splitName), StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", await LogLineFor(parameters, splitName), StringComparison.Ordinal);
 
         var verbatim = new LoggingConfiguration();
         verbatim.SensitiveParameterNames.Add("USERPASSWORD");
@@ -290,6 +274,20 @@ public class SensitiveParameterMaskingTests
         var config = new LoggingConfiguration { SensitiveParameterMatching = SensitiveParameterMatching.Exact };
 
         string line = await LogLineFor(new Dictionary<string, object?> { [name] = "hunter2" }, config);
+
+        Assert.DoesNotContain("hunter2", line, StringComparison.Ordinal);
+        Assert.Contains(Masked, line, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("apikey")]
+    [InlineData("APIKEY")]
+    [InlineData("@privatekey")]
+    [InlineData(":apisecret")]
+    [InlineData("new_apikey")]
+    public async Task WholeWordMatching_MasksASingleCaseNameSpellingASeededMultiWordOne(string name)
+    {
+        string line = await LogLineFor(new Dictionary<string, object?> { [name] = "hunter2" });
 
         Assert.DoesNotContain("hunter2", line, StringComparison.Ordinal);
         Assert.Contains(Masked, line, StringComparison.Ordinal);

@@ -143,7 +143,46 @@ public sealed class LoggingConfiguration
 
         for (int i = 0; i < needles.Length; i++)
         {
-            if (ContainsSequence(candidate, needles[i]))
+            if (ContainsSequence(candidate, needles[i]) || ContainsJoined(candidate, needles[i]))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether one of <paramref name="candidate"/>'s words spells <paramref name="needle"/>'s words
+    /// run together, ignoring case.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R42 F01: a single-case name has no camel-case boundary, so <c>@apikey</c> and
+    /// <c>APIKEY</c> split into one word and never matched the seeded <c>ApiKey</c> (two words) -
+    /// they logged in clear under WholeWord while Exact masked them.
+    /// </remarks>
+    private static bool ContainsJoined(List<string> candidate, List<string> needle)
+    {
+        if (needle.Count < 2)
+            return false;
+
+        int length = 0;
+        for (int i = 0; i < needle.Count; i++)
+            length += needle[i].Length;
+
+        for (int c = 0; c < candidate.Count; c++)
+        {
+            string word = candidate[c];
+            if (word.Length != length)
+                continue;
+
+            int position = 0;
+            bool matched = true;
+            for (int i = 0; i < needle.Count && matched; i++)
+            {
+                matched = string.Compare(word, position, needle[i], 0, needle[i].Length, StringComparison.OrdinalIgnoreCase) == 0;
+                position += needle[i].Length;
+            }
+
+            if (matched)
                 return true;
         }
 

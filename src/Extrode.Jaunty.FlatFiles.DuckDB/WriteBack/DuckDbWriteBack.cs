@@ -19,6 +19,7 @@ public sealed partial class DuckDb
 
         IFileSource source = GetSourceOrThrow<T>();
         var sql = BuildCopyToSql(source, outputPath);
+        EnsureExtensionsLoaded([outputPath]);
 
         NonQueryExecutor.Execute(_connection, sql, []);
     }
@@ -83,6 +84,7 @@ public sealed partial class DuckDb
 
         IFileSource source = GetSourceOrThrow<T>();
         var sql = BuildCopyToSql(source, outputPath);
+        EnsureExtensionsLoaded([outputPath]);
 
         NonQueryExecutor.Execute(_connection, sql, []);
     }
@@ -110,7 +112,11 @@ public sealed partial class DuckDb
     {
         var format = InferFormatFromExtension(outputPath);
         // AUD-R41 F17: a remote destination is passed through as-is, as FlatFile.ResolvePath does for reads.
-        var fullPath = IsRemote(outputPath) ? outputPath : Path.GetFullPath(outputPath);
+        // AUD-R42 F09: and held to the same scheme allowlist; the caller loads its extension.
+        bool remote = FlatFile.IsRemoteUri(outputPath, out string scheme);
+        if (remote)
+            FlatFile.RequireAllowedScheme(scheme, nameof(outputPath));
+        var fullPath = remote ? outputPath : Path.GetFullPath(outputPath);
 
         RequireNotTheSourceItself(source, fullPath);
 

@@ -955,7 +955,14 @@ public static class CsvImportExtensions
 
             // See the sync sibling: a driver-specific package supplies this, so core needs no
             // reflection on the connection and no dependency on the driver.
-            ICopyImportWriter? copy = JauntyConfig.CopyImportFactory?.Invoke(connection, copyCommand);
+            // AUD-R42 F02: opening the copy waits on the server, so the async factory is preferred
+            // to keep that wait off the thread and under the token. A null from it falls back to
+            // the sync factory, as a null from any factory means "not my connection".
+            CopyImportFactoryAsync? openAsync = JauntyConfig.CopyImportFactoryAsync;
+            ICopyImportWriter? copy = openAsync is not null
+                ? await openAsync(connection, copyCommand, cancellationToken).ConfigureAwait(false)
+                : null;
+            copy ??= JauntyConfig.CopyImportFactory?.Invoke(connection, copyCommand);
             if (copy is not null)
             {
                 TextWriter textWriter = copy.Writer;
