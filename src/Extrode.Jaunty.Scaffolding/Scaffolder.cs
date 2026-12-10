@@ -66,29 +66,50 @@ public sealed class Scaffolder
             // Detect table-name collisions up front (e.g. "Product" and "Products" both
             // singularizing to "Product") before writing anything, rather than either
             // silently overwriting the first file (--force) or failing mid-run (File.Exists).
-            var tablesByClassName = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            var tablesByClassName = new Dictionary<string, List<TableSchema>>(StringComparer.OrdinalIgnoreCase);
             foreach (TableSchema table in schema.Tables)
             {
                 var className = GetClassName(table.TableName, options);
-                if (!tablesByClassName.TryGetValue(className, out List<string>? tableNames))
+                if (!tablesByClassName.TryGetValue(className, out List<TableSchema>? tables))
                 {
-                    tableNames = [];
-                    tablesByClassName[className] = tableNames;
+                    tables = [];
+                    tablesByClassName[className] = tables;
                 }
-                tableNames.Add(table.TableName);
+                tables.Add(table);
             }
 
+            // AUD-R43 F26-1: a collision across schemas (dbo.Users + sales.Users) listed the bare
+            // name twice, and neither suggested remedy separates such tables - ExcludeTables
+            // matches the bare name in every reader, so it drops both, and Singularize does not
+            // change either. Such a group is listed schema-qualified and pointed at IncludeSchemas.
+            bool crossSchema = false;
             List<string> collisions = tablesByClassName
                 .Where(kvp => kvp.Value.Count > 1)
-                .Select(kvp => $"{kvp.Key} <- [{string.Join(", ", kvp.Value)}]")
+                .Select(kvp =>
+                {
+                    bool spansSchemas = kvp.Value
+                        .Select(t => t.SchemaName)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Skip(1)
+                        .Any();
+                    crossSchema |= spansSchemas;
+
+                    IEnumerable<string> names = kvp.Value.Select(t =>
+                        spansSchemas && !string.IsNullOrEmpty(t.SchemaName) ? $"{t.SchemaName}.{t.TableName}" : t.TableName);
+                    return $"{kvp.Key} <- [{string.Join(", ", names)}]";
+                })
                 .ToList();
 
             if (collisions.Count > 0)
             {
+                string remedy = crossSchema
+                    ? ". Tables in different schemas can only be separated with IncludeSchemas: ExcludeTables matches the bare table name, so it excludes them all. For tables in one schema, exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them."
+                    : ". Exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them.";
+
                 return ScaffoldResult.Failed(
                     "Multiple tables map to the same generated class name: " +
                     string.Join("; ", collisions) +
-                    ". Exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them.");
+                    remedy);
             }
 
             // Generate code

@@ -151,6 +151,48 @@ public class ScaffolderExactOutcomeTests : IDisposable
             result.Error);
     }
 
+    private sealed class FixedSchemaReader(params TableSchema[] tables) : ISchemaReader
+    {
+        public Task<DatabaseSchema> ReadSchemaAsync(string connectionString, SchemaReaderOptions options, CancellationToken cancellationToken = default)
+            => Task.FromResult(new DatabaseSchema { DatabaseName = "fixed", Tables = tables });
+    }
+
+    private static TableSchema Table(string schema, string name) =>
+        new()
+        {
+            SchemaName = schema,
+            TableName = name,
+            Columns = [new ColumnSchema { ColumnName = "id", DataType = "INTEGER", OrdinalPosition = 1 }]
+        };
+
+    [Fact]
+    public async Task TwoTablesOfOneNameInDifferentSchemas_AreQualifiedAndPointedAtIncludeSchemas()
+    {
+        var scaffolder = new Scaffolder(_ => (new FixedSchemaReader(Table("dbo", "Users"), Table("sales", "Users")), new Providers.SQLite.SQLiteTypeMapper()));
+
+        ScaffoldResult result = await scaffolder.ScaffoldAsync(Options(DatabaseProvider.SQLite));
+
+        Assert.Equal(
+            "Multiple tables map to the same generated class name: User <- [dbo.Users, sales.Users]. " +
+            "Tables in different schemas can only be separated with IncludeSchemas: ExcludeTables matches the bare table name, so it excludes them all. " +
+            "For tables in one schema, exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them.",
+            result.Error);
+        Assert.False(Directory.Exists(_outputDir));
+    }
+
+    [Fact]
+    public async Task ACollisionWithinOneSchema_KeepsTheBareNamesAndTheOneSchemaRemedy()
+    {
+        var scaffolder = new Scaffolder(_ => (new FixedSchemaReader(Table("dbo", "Product"), Table("dbo", "Products")), new Providers.SQLite.SQLiteTypeMapper()));
+
+        ScaffoldResult result = await scaffolder.ScaffoldAsync(Options(DatabaseProvider.SQLite));
+
+        Assert.Equal(
+            "Multiple tables map to the same generated class name: Product <- [Product, Products]. " +
+            "Exclude one of the tables, or disable Singularize if their names differ only by plural; ClassPrefix/ClassSuffix apply to every table alike and cannot separate them.",
+            result.Error);
+    }
+
     [Fact]
     public async Task AnExistingOutputFile_IsNamedWithTheForceHint()
     {
