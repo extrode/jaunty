@@ -120,6 +120,34 @@ public class SigilInsideIdentifierTests
         Assert.Equal("five", Assert.Single(rows)["name"]);
     }
 
+    [Theory]
+    [InlineData("SELECT * FROM t WHERE preço = @preço", new[] { "preço" })]
+    [InlineData("SELECT * FROM t WHERE a = @naïve AND b = @Größe", new[] { "naïve", "Größe" })]
+    [InlineData("SELECT * FROM preço$2024 WHERE id = @Id", new[] { "Id" })]
+    public void NonAsciiLetters_ArePartOfTheParameterName(string sql, string[] expected)
+        => Assert.Equal(expected, SqlParameterParser.ExtractParameterNames(sql));
+
+    [Fact]
+    public void ANonAsciiParameterName_BindsToTheSameNamedProperty()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+
+        using (SqliteCommand seed = connection.CreateCommand())
+        {
+            seed.CommandText = """
+                CREATE TABLE produto (id INTEGER, preço INTEGER);
+                INSERT INTO produto VALUES (1, 10), (2, 20);
+                """;
+            seed.ExecuteNonQuery();
+        }
+
+        List<IDictionary<string, object?>> rows =
+            [.. connection.QueryPartialList("SELECT * FROM produto WHERE preço = @preço", new { preço = 20 })];
+
+        Assert.Equal(2L, Assert.Single(rows)["id"]);
+    }
+
     /// <summary>
     /// The control the finding used: the same statement against a table that does not exist fails
     /// with SQLite's own error, not Extrode.Jaunty's - which is what proves the case above was Extrode.Jaunty

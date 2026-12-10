@@ -109,6 +109,50 @@ public class BulkInsertNativeGuardOrderTests : IDisposable
         Assert.Equal("bulk_test", _provider.LastTableName);
     }
 
+    [Fact]
+    public void BulkInsertIgnoreConstraints_ToggleCapableDialectAtThreshold_UsesToggleInsteadOfNativePath()
+    {
+        SqlDialectFactory.RegisterDialect(nameof(NativeOnlyConnection), new NativeOnlyDialect(_provider, supportsForeignKeyToggle: true));
+        var connection = new NativeOnlyConnection(_inner);
+
+        int inserted = connection.BulkInsertIgnoreConstraints(MakeEntities(5));
+
+        Assert.Equal(5, inserted);
+        Assert.False(_provider.WasCalled);
+        Assert.Equal(5L, CountRows());
+    }
+
+    [Fact]
+    public async Task BulkInsertIgnoreConstraintsAsync_ToggleCapableDialectAtThreshold_UsesToggleInsteadOfNativePath()
+    {
+        SqlDialectFactory.RegisterDialect(nameof(NativeOnlyConnection), new NativeOnlyDialect(_provider, supportsForeignKeyToggle: true));
+        var connection = new NativeOnlyConnection(_inner);
+
+        int inserted = await connection.BulkInsertIgnoreConstraintsAsync(MakeEntities(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(5, inserted);
+        Assert.False(_provider.WasCalled);
+        Assert.Equal(5L, CountRows());
+    }
+
+    [Fact]
+    public void BulkInsert_ToggleCapableDialectAtThreshold_StillUsesNativePath()
+    {
+        SqlDialectFactory.RegisterDialect(nameof(NativeOnlyConnection), new NativeOnlyDialect(_provider, supportsForeignKeyToggle: true));
+        var connection = new NativeOnlyConnection(_inner);
+
+        connection.BulkInsert(MakeEntities(5));
+
+        Assert.True(_provider.WasCalled);
+    }
+
+    private long CountRows()
+    {
+        using var cmd = _inner.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM bulk_test";
+        return (long)cmd.ExecuteScalar()!;
+    }
+
     public void Dispose()
     {
         BulkCopyConfiguration.EnableNativeBulkCopy = _originalEnableNativeBulkCopy;
@@ -168,10 +212,15 @@ internal sealed class NativeOnlyDialect : ISqlDialect
 {
     private readonly SQLiteDialect _inner = new();
     private readonly RecordingBulkCopyProvider _provider;
+    private readonly bool _supportsForeignKeyToggle;
 
-    public NativeOnlyDialect(RecordingBulkCopyProvider provider) => _provider = provider;
+    public NativeOnlyDialect(RecordingBulkCopyProvider provider, bool supportsForeignKeyToggle = false)
+    {
+        _provider = provider;
+        _supportsForeignKeyToggle = supportsForeignKeyToggle;
+    }
 
-    public bool SupportsForeignKeyToggle => false;
+    public bool SupportsForeignKeyToggle => _supportsForeignKeyToggle;
     public bool RequiresAutocommitForForeignKeyToggle => _inner.RequiresAutocommitForForeignKeyToggle;
     public bool UpsertBatchIsAtomic => _inner.UpsertBatchIsAtomic;
     public bool SupportsNativeBulkCopy => true;

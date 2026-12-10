@@ -50,8 +50,9 @@ public sealed class CommandContext
     /// <para>
     /// <strong>Interceptors that log or forward this object are responsible for their own
     /// redaction.</strong> Extrode.Jaunty's built-in <c>LoggingInterceptor</c> masks values whose parameter
-    /// name matches <c>LoggingConfiguration.SensitiveParameterNames</c>, but that masking is opt-in
-    /// and applies only to that interceptor - it does not protect a custom one that reads this
+    /// name matches <c>LoggingConfiguration.SensitiveParameterNames</c>. That masking is on by
+    /// default, with a seeded list of names such as <c>Password</c>, <c>Token</c> and <c>ApiKey</c>,
+    /// but it applies only to that interceptor - it does not protect a custom one that reads this
     /// property directly.
     /// </para>
     /// </remarks>

@@ -142,10 +142,13 @@ public static partial class Jaunty
     /// caveat: only the loop-based insert path populates entity IDs back.
     /// </para>
     /// <para>
-    /// For datasets at or above the native bulk-copy threshold, constraints are bypassed via the
-    /// provider's bulk-copy <c>CheckConstraints</c> option rather than session-level FK-toggle SQL;
-    /// the two mechanisms are not guaranteed to be equivalent across providers/constraint types.
-    /// The <see cref="NotSupportedException"/> below only applies to datasets below that threshold.
+    /// On a provider that supports session-level foreign key toggling (PostgreSQL, MySQL, SQLite),
+    /// constraints are always bypassed with that toggle and the native bulk-copy path is not used,
+    /// whatever the row count. On a provider without it (SQL Server), datasets at or above the
+    /// native bulk-copy threshold bypass constraints via the provider's bulk-copy
+    /// <c>CheckConstraints</c> option instead; the two mechanisms are not guaranteed to be
+    /// equivalent across constraint types. The <see cref="NotSupportedException"/> below only
+    /// applies to datasets below that threshold.
     /// </para>
     /// </remarks>
     /// <example>
@@ -205,10 +208,13 @@ public static partial class Jaunty
     /// caveat: only the loop-based insert path populates entity IDs back.
     /// </para>
     /// <para>
-    /// For datasets at or above the native bulk-copy threshold, constraints are bypassed via the
-    /// provider's bulk-copy <c>CheckConstraints</c> option rather than session-level FK-toggle SQL;
-    /// the two mechanisms are not guaranteed to be equivalent across providers/constraint types.
-    /// The <see cref="NotSupportedException"/> below only applies to datasets below that threshold.
+    /// On a provider that supports session-level foreign key toggling (PostgreSQL, MySQL, SQLite),
+    /// constraints are always bypassed with that toggle and the native bulk-copy path is not used,
+    /// whatever the row count. On a provider without it (SQL Server), datasets at or above the
+    /// native bulk-copy threshold bypass constraints via the provider's bulk-copy
+    /// <c>CheckConstraints</c> option instead; the two mechanisms are not guaranteed to be
+    /// equivalent across constraint types. The <see cref="NotSupportedException"/> below only
+    /// applies to datasets below that threshold.
     /// </para>
     /// </remarks>
     /// <example>
@@ -285,11 +291,17 @@ public static partial class Jaunty
             ISqlDialect dialect = SqlDialectFactory.GetDialect(connection);
 
             // Check if native bulk copy should be used. This must run before the SupportsForeignKeyToggle
-            // guard below: the native path honors ignoreConstraints itself via BulkCopyOptions.CheckConstraints
-            // and never touches the session-level FK-toggle pragma, so a dialect that supports native bulk
-            // copy but not session-level toggling (e.g. SQL Server) must still be able to reach it.
+            // guard below: a dialect that supports native bulk copy but not session-level toggling
+            // (e.g. SQL Server) bypasses constraints through BulkCopyOptions.CheckConstraints and must
+            // still be able to reach the native path.
+            //
+            // AUD-R42 F30: a dialect that does support session-level toggling (PostgreSQL, MySQL) takes
+            // the toggle path for ignoreConstraints at every row count. Their bulk-copy providers do not
+            // read CheckConstraints, so routing them native at or above the threshold left foreign keys
+            // enforced there while the same call below the threshold bypassed them.
             if (BulkCopyConfiguration.EnableNativeBulkCopy &&
                 dialect.SupportsNativeBulkCopy &&
+                !(ignoreConstraints && dialect.SupportsForeignKeyToggle) &&
                 entityList.Count >= BulkCopyConfiguration.MinimumRowsForNativeBulkCopy)
             {
                 IBulkCopyProvider? bulkProvider = dialect.CreateBulkCopyProvider();

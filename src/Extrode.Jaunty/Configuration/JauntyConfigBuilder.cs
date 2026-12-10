@@ -159,6 +159,11 @@ public sealed class JauntyConfigBuilder
     /// A handler for <c>Nullable&lt;X&gt;</c> is keyed on <c>X</c>, since every read and write
     /// lookup asks for the underlying type. Registering one for <c>X</c> and one for <c>X?</c>
     /// keeps whichever came last.
+    /// <para>
+    /// A repeated <see cref="JauntyConfig.Configure"/> compares this handler by its two delegates,
+    /// each by method and target, so it counts as the same setting only when both are the same
+    /// method groups or non-capturing lambdas from the same source location.
+    /// </para>
     /// </remarks>
     public JauntyConfigBuilder RegisterTypeHandler<T>(Func<object?, T> fromDb, Func<T?, object?> toDb)
     {

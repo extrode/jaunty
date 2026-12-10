@@ -48,6 +48,9 @@ public sealed class RecordingDbConnection : DbConnection
     /// </summary>
     public List<(string CommandText, int CommandTimeout)> Executed { get; } = [];
 
+    /// <summary>Runs after each async non-query command has completed.</summary>
+    public Action? AfterExecuteNonQueryAsync { get; set; }
+
     internal void Record(RecordingDbCommand command)
     {
         Executed.Add((command.CommandText, command.CommandTimeout));
@@ -168,10 +171,12 @@ public sealed class RecordingDbCommand : DbCommand
         return _inner.ExecuteScalar();
     }
 
-    public override Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
+    public override async Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
     {
         _owner.Record(this);
-        return _inner.ExecuteNonQueryAsync(cancellationToken);
+        int affected = await _inner.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        _owner.AfterExecuteNonQueryAsync?.Invoke();
+        return affected;
     }
 
     public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)

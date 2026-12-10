@@ -238,9 +238,14 @@ public static class SqlDialectFactory
         if (dialect is null) throw new ArgumentNullException(nameof(dialect));
 
         var typeName = typeof(TConnection).Name;
-        _customDialects[typeName] = dialect;
-        BumpResolutionGeneration();
-        InvalidateDialectDerivedCaches();
+
+        // AUD-R42 F26: the registration is keyed by Type.Name, so it goes through the string overload
+        // for the same-instance short-circuit (AUD-R41 F10) and the eviction of every cached
+        // connection type with that name, not just TConnection.
+        if (_customDialects.TryGetValue(typeName, out ISqlDialect? existing) && ReferenceEquals(existing, dialect))
+            return;
+
+        RegisterDialect(typeName, dialect);
 
         // AUD-R26: this wrote the raw dialect straight into the resolution cache, skipping the
         // bulk-copy enhancement step every built-in resolution goes through. Enhancement is a

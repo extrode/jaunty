@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 
 using JauntyConfig = Extrode.Jaunty.Configuration.JauntyConfig;
 
@@ -449,8 +450,19 @@ internal static class SqlParameterParser
     /// Internal rather than private because <see cref="ParameterBinder"/> applies the same two rules
     /// and previously kept its own byte-identical copy. AUD-R26 required all four sigil sites to
     /// agree; sharing the predicate is what makes that structural instead of a convention.
+    /// <para>
+    /// AUD-R42 F28: non-ASCII letters, combining marks and decimal digits count too - the set
+    /// <c>SqlIdentifierValidator</c> accepts since AUD-R35-007. ASCII-only ended <c>@preço</c> at
+    /// <c>@pre</c>, so a same-named property could never bind.
+    /// </para>
     /// </remarks>
-    internal static bool IsParameterChar(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_';
+    internal static bool IsParameterChar(char c)
+        => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_'
+            || (c > '\x7F' && CharUnicodeInfo.GetUnicodeCategory(c) is
+                UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter
+                or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter
+                or UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark
+                or UnicodeCategory.DecimalDigitNumber);
 
     /// <summary>
     /// Whether a <c>@</c> or <c>$</c> at <paramref name="sigilPos"/> is part of the identifier it

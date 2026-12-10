@@ -22,6 +22,10 @@ namespace Extrode.Jaunty.Diagnostics;
 /// <para>
 /// Unlike <c>LoggingInterceptor</c> (in the optional Extrode.Jaunty.Extensions.Logging package),
 /// this interceptor does not log parameter values to avoid capturing sensitive data in audit logs.
+/// It does keep the provider's exception message verbatim in <see cref="AuditRecord.ExceptionMessage"/>,
+/// and some providers put a bound value in it: SQL Server's duplicate-key errors (2627, 2601), for
+/// example, end with "The duplicate key value is (...)". Treat failed records as possibly holding
+/// parameter values.
 /// </para>
 /// </remarks>
 public sealed class AuditInterceptor : ISyncCommandInterceptor
@@ -299,6 +303,10 @@ public sealed class AuditRecord
     /// <summary>
     /// Gets or sets the exception message (only for Failed phase).
     /// </summary>
+    /// <remarks>
+    /// The provider's message, unredacted. It can contain a bound value, such as the duplicate key
+    /// in a SQL Server unique-constraint violation.
+    /// </remarks>
     public string? ExceptionMessage { get; set; }
 
     /// <summary>
