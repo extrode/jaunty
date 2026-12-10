@@ -27,6 +27,12 @@ public class SQLiteTypeMapperTests
     [InlineData("BIGINT", "long")]
     [InlineData("INT2", "long")]
     [InlineData("INT8", "long")]
+    [InlineData("UNSIGNED BIG INT", "long")]
+    [InlineData("BIG INT", "long")]
+    [InlineData("INT4", "long")]
+    [InlineData("unsigned big int", "long")]
+    [InlineData("BIGINT UNSIGNED", "long")]
+    [InlineData("INT(11)", "long")]
     public void MapToCSharpType_IntegerTypes_ReturnsLong(string sqlType, string expectedCSharpType)
     {
         var column = CreateColumn(sqlType);
