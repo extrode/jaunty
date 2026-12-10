@@ -124,6 +124,29 @@ public class AsyncTerminalDisposalTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteAsync_ReleasesAsynchronously()
+    {
+        int deleted = await Connection.From<Product>()
+            .Where(p => p.ProductName == "NoSuchProduct")
+            .DeleteAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, deleted);
+        AssertReleasedAsynchronously(readsRows: false);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ReleasesAsynchronously()
+    {
+        int updated = await Connection.From<Product>()
+            .Set(p => p.ProductName, "Renamed")
+            .Where(p => p.ProductName == "NoSuchProduct")
+            .UpdateAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, updated);
+        AssertReleasedAsynchronously(readsRows: false);
+    }
+
+    [Fact]
     public async Task GroupedSelectAsync_ReleasesAsynchronously()
     {
         var results = await Connection.From<Product>()

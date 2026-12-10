@@ -1271,6 +1271,168 @@ public interface IJoinedQuery3<T1, T2, T3> where T1 : new() where T2 : new() whe
     /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
     /// </summary>
     Task<IDictionary<string, object?>?> SelectPartialSingleOrDefaultAsync(string columns, CommandOptions options, CancellationToken cancellationToken = default);
+
+    // --- Typed and mapper terminals (same as the two-table query) ---
+
+    /// <summary>
+    /// Executes the query and maps each row to <typeparamref name="T"/>; the first two tables map directly, any other type by column name.
+    /// </summary>
+    List<T> Select<T>() where T : new();
+
+    /// <summary>
+    /// Executes the query and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    List<T> Select<T>(Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// Returns the first row mapped to <typeparamref name="T"/>; throws if there is none.
+    /// </summary>
+    T SelectFirst<T>() where T : new();
+
+    /// <summary>
+    /// Returns the first row mapped with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    T SelectFirst<T>(Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// Returns the first row mapped to <typeparamref name="T"/>, or default if there is none.
+    /// </summary>
+    T? SelectFirstOrDefault<T>() where T : new();
+
+    /// <summary>
+    /// Returns the first row mapped with <paramref name="mapper"/>, or default if there is none.
+    /// </summary>
+    T? SelectFirstOrDefault<T>(Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// Asynchronously executes the query and maps each row to <typeparamref name="T"/>.
+    /// </summary>
+    Task<List<T>> SelectAsync<T>(CancellationToken cancellationToken = default) where T : new();
+
+    /// <summary>
+    /// Asynchronously executes the query and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    Task<List<T>> SelectAsync<T>(Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped to <typeparamref name="T"/>; throws if there is none.
+    /// </summary>
+    Task<T> SelectFirstAsync<T>(CancellationToken cancellationToken = default) where T : new();
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    Task<T> SelectFirstAsync<T>(Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped to <typeparamref name="T"/>, or default if there is none.
+    /// </summary>
+    Task<T?> SelectFirstOrDefaultAsync<T>(CancellationToken cancellationToken = default) where T : new();
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped with <paramref name="mapper"/>, or default if there is none.
+    /// </summary>
+    Task<T?> SelectFirstOrDefaultAsync<T>(Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Executes the query selecting only <paramref name="columns"/> and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    List<T> SelectPartial<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    List<T> SelectPartial<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    T SelectPartialFirst<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T SelectPartialFirst<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>, or returns default.
+    /// </summary>
+    T? SelectPartialFirstOrDefault<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T? SelectPartialFirstOrDefault<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>; throws unless there is exactly one.
+    /// </summary>
+    T SelectPartialSingle<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T SelectPartialSingle<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>, or returns default; throws if there is more than one.
+    /// </summary>
+    T? SelectPartialSingleOrDefault<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T? SelectPartialSingleOrDefault<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Asynchronously: executes the query selecting only <paramref name="columns"/> and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    Task<List<T>> SelectPartialAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<List<T>> SelectPartialAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    Task<T> SelectPartialFirstAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T> SelectPartialFirstAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>, or returns default.
+    /// </summary>
+    Task<T?> SelectPartialFirstOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T?> SelectPartialFirstOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>; throws unless there is exactly one.
+    /// </summary>
+    Task<T> SelectPartialSingleAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T> SelectPartialSingleAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>, or returns default; throws if there is more than one.
+    /// </summary>
+    Task<T?> SelectPartialSingleOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T?> SelectPartialSingleOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -1726,4 +1888,166 @@ public interface IJoinedQuery4<T1, T2, T3, T4>
     /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
     /// </summary>
     Task<IDictionary<string, object?>?> SelectPartialSingleOrDefaultAsync(string columns, CommandOptions options, CancellationToken cancellationToken = default);
+
+    // --- Typed and mapper terminals (same as the two-table query) ---
+
+    /// <summary>
+    /// Executes the query and maps each row to <typeparamref name="T"/>; the first two tables map directly, any other type by column name.
+    /// </summary>
+    List<T> Select<T>() where T : new();
+
+    /// <summary>
+    /// Executes the query and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    List<T> Select<T>(Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// Returns the first row mapped to <typeparamref name="T"/>; throws if there is none.
+    /// </summary>
+    T SelectFirst<T>() where T : new();
+
+    /// <summary>
+    /// Returns the first row mapped with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    T SelectFirst<T>(Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// Returns the first row mapped to <typeparamref name="T"/>, or default if there is none.
+    /// </summary>
+    T? SelectFirstOrDefault<T>() where T : new();
+
+    /// <summary>
+    /// Returns the first row mapped with <paramref name="mapper"/>, or default if there is none.
+    /// </summary>
+    T? SelectFirstOrDefault<T>(Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// Asynchronously executes the query and maps each row to <typeparamref name="T"/>.
+    /// </summary>
+    Task<List<T>> SelectAsync<T>(CancellationToken cancellationToken = default) where T : new();
+
+    /// <summary>
+    /// Asynchronously executes the query and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    Task<List<T>> SelectAsync<T>(Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped to <typeparamref name="T"/>; throws if there is none.
+    /// </summary>
+    Task<T> SelectFirstAsync<T>(CancellationToken cancellationToken = default) where T : new();
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    Task<T> SelectFirstAsync<T>(Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped to <typeparamref name="T"/>, or default if there is none.
+    /// </summary>
+    Task<T?> SelectFirstOrDefaultAsync<T>(CancellationToken cancellationToken = default) where T : new();
+
+    /// <summary>
+    /// Asynchronously returns the first row mapped with <paramref name="mapper"/>, or default if there is none.
+    /// </summary>
+    Task<T?> SelectFirstOrDefaultAsync<T>(Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Executes the query selecting only <paramref name="columns"/> and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    List<T> SelectPartial<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    List<T> SelectPartial<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    T SelectPartialFirst<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T SelectPartialFirst<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>, or returns default.
+    /// </summary>
+    T? SelectPartialFirstOrDefault<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T? SelectPartialFirstOrDefault<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>; throws unless there is exactly one.
+    /// </summary>
+    T SelectPartialSingle<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T SelectPartialSingle<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>, or returns default; throws if there is more than one.
+    /// </summary>
+    T? SelectPartialSingleOrDefault<T>(string columns, Func<IDataReader, T> mapper);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    T? SelectPartialSingleOrDefault<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options);
+
+    /// <summary>
+    /// Asynchronously: executes the query selecting only <paramref name="columns"/> and maps each row with <paramref name="mapper"/>.
+    /// </summary>
+    Task<List<T>> SelectPartialAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<List<T>> SelectPartialAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>; throws if there is none.
+    /// </summary>
+    Task<T> SelectPartialFirstAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T> SelectPartialFirstAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the first row with <paramref name="mapper"/>, or returns default.
+    /// </summary>
+    Task<T?> SelectPartialFirstOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T?> SelectPartialFirstOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>; throws unless there is exactly one.
+    /// </summary>
+    Task<T> SelectPartialSingleAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T> SelectPartialSingleAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asynchronously: selects only <paramref name="columns"/> and maps the only row with <paramref name="mapper"/>, or returns default; throws if there is more than one.
+    /// </summary>
+    Task<T?> SelectPartialSingleOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As the overload without options, with the transaction, timeout and command type from <paramref name="options"/> applied to the command.
+    /// </summary>
+    Task<T?> SelectPartialSingleOrDefaultAsync<T>(string columns, Func<IDataReader, T> mapper, CommandOptions options, CancellationToken cancellationToken = default);
 }

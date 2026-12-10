@@ -250,8 +250,9 @@ internal sealed class InsertBuilder<T> : IIntoClause<T>, IValuesClause<T>
         bool hasIdentity = HasIdentityColumn();
         string commandText = hasIdentity ? BuildInsertWithIdentitySql(sql) : sql;
 
+        object? describedParameters = _parameters.ToParameterObject();
         return CommandObservation.Execute(
-            commandText, _parameters.ToParameterObject(), _connection, FluentCommandOptions.Describe(options), Body);
+            commandText, describedParameters, _connection, FluentCommandOptions.Describe(options), Body);
 
         long Body()
         {
@@ -266,7 +267,7 @@ internal sealed class InsertBuilder<T> : IIntoClause<T>, IValuesClause<T>
                 command.CommandText = commandText;
                 FluentCommandOptions.Apply(command, _connection, options);
 
-                CommandObservation.Log(commandText, _parameters.ToParameterObject());
+                CommandObservation.Log(commandText, describedParameters);
 
                 if (hasIdentity)
                 {
@@ -293,8 +294,9 @@ internal sealed class InsertBuilder<T> : IIntoClause<T>, IValuesClause<T>
         bool hasIdentity = HasIdentityColumn();
         string commandText = hasIdentity ? BuildInsertWithIdentitySql(sql) : sql;
 
+        object? describedParameters = _parameters.ToParameterObject();
         return await CommandObservation.ExecuteAsync(
-            commandText, _parameters.ToParameterObject(), _connection, FluentCommandOptions.Describe(options),
+            commandText, describedParameters, _connection, FluentCommandOptions.Describe(options),
             Body, cancellationToken).ConfigureAwait(false);
 
         async ValueTask<long> Body()
@@ -315,7 +317,7 @@ internal sealed class InsertBuilder<T> : IIntoClause<T>, IValuesClause<T>
                 command.CommandText = commandText;
                 FluentCommandOptions.Apply(command, dbConnection, options);
 
-                CommandObservation.Log(commandText, _parameters.ToParameterObject());
+                CommandObservation.Log(commandText, describedParameters);
 
                 if (hasIdentity)
                 {

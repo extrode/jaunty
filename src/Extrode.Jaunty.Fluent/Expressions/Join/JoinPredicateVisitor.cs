@@ -325,9 +325,10 @@ internal abstract class JoinPredicateVisitor : ExpressionVisitor
 
     private string? TryGetColumnExpression(Expression expression)
     {
-        if (UnwrapConvert(expression) is not MemberExpression member)
+        if (UnwrapConvert(expression) is not MemberExpression outer)
             return null;
 
+        MemberExpression member = ColumnReference.UnwrapNullableValue(outer);
         Expression? current = member;
         while (current is MemberExpression me)
             current = me.Expression;

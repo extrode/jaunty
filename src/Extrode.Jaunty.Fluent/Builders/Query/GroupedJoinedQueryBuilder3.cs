@@ -143,9 +143,12 @@ internal sealed class GroupedJoinedQueryBuilder3<T1, T2, T3, TKey> : IGroupedJoi
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
         TResult>(string sql, string[] aliases, CommandOptions options)
-        => CommandObservation.Execute(
-            sql, _parent._parent.DescribeParameters(), _parent._parent.Connection, FluentCommandOptions.Describe(options),
-            () => ExecuteQueryDirect<TResult>(sql, aliases, options));
+    {
+        object describedParameters = _parent._parent.DescribeParameters();
+        return CommandObservation.Execute(
+            sql, describedParameters, _parent._parent.Connection, FluentCommandOptions.Describe(options),
+            () => ExecuteQueryDirect<TResult>(sql, aliases, options, describedParameters));
+    }
 
     private List<TResult> ExecuteQueryDirect<
 #if NET5_0_OR_GREATER
@@ -153,7 +156,7 @@ internal sealed class GroupedJoinedQueryBuilder3<T1, T2, T3, TKey> : IGroupedJoi
             DynamicallyAccessedMemberTypes.PublicProperties
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
-        TResult>(string sql, string[] aliases, CommandOptions options)
+        TResult>(string sql, string[] aliases, CommandOptions options, object describedParameters)
     {
         GroupedJoinedResultMapper.ResultMapperPlan plan = GroupedJoinedResultMapper.ResultMapperPlan.Resolve<TResult>(aliases);
 
@@ -164,7 +167,7 @@ internal sealed class GroupedJoinedQueryBuilder3<T1, T2, T3, TKey> : IGroupedJoi
         FluentCommandOptions.Apply(command, _parent._parent.Connection, options);
         _parent._parent.BindParameters(command);
 
-        CommandObservation.Log(sql, _parent._parent.DescribeParameters());
+        CommandObservation.Log(sql, describedParameters);
 
         var wasClosed = _parent._parent.Connection.State == ConnectionState.Closed;
         if (wasClosed) _parent._parent.Connection.Open();
@@ -193,9 +196,12 @@ internal sealed class GroupedJoinedQueryBuilder3<T1, T2, T3, TKey> : IGroupedJoi
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
         TResult>(string sql, string[] aliases, CommandOptions options, CancellationToken cancellationToken)
-        => await CommandObservation.ExecuteAsync(
-            sql, _parent._parent.DescribeParameters(), _parent._parent.Connection, FluentCommandOptions.Describe(options),
-            () => ExecuteQueryDirectAsync<TResult>(sql, aliases, options, cancellationToken), cancellationToken).ConfigureAwait(false);
+    {
+        object describedParameters = _parent._parent.DescribeParameters();
+        return await CommandObservation.ExecuteAsync(
+            sql, describedParameters, _parent._parent.Connection, FluentCommandOptions.Describe(options),
+            () => ExecuteQueryDirectAsync<TResult>(sql, aliases, options, describedParameters, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
 
     private async ValueTask<List<TResult>> ExecuteQueryDirectAsync<
 #if NET5_0_OR_GREATER
@@ -203,7 +209,7 @@ internal sealed class GroupedJoinedQueryBuilder3<T1, T2, T3, TKey> : IGroupedJoi
             DynamicallyAccessedMemberTypes.PublicProperties
             | DynamicallyAccessedMemberTypes.PublicConstructors)]
 #endif
-        TResult>(string sql, string[] aliases, CommandOptions options, CancellationToken cancellationToken)
+        TResult>(string sql, string[] aliases, CommandOptions options, object describedParameters, CancellationToken cancellationToken)
     {
         if (_parent._parent.Connection is not DbConnection dbConn)
             throw new InvalidOperationException("Async operations require a DbConnection.");
@@ -222,7 +228,7 @@ internal sealed class GroupedJoinedQueryBuilder3<T1, T2, T3, TKey> : IGroupedJoi
         FluentCommandOptions.Apply(command, _parent._parent.Connection, options);
         _parent._parent.BindParameters(command);
 
-        CommandObservation.Log(sql, _parent._parent.DescribeParameters());
+        CommandObservation.Log(sql, describedParameters);
 
         bool wasClosed = _parent._parent.Connection.State == ConnectionState.Closed;
         if (wasClosed) await dbConn.OpenAsync(cancellationToken).ConfigureAwait(false);
