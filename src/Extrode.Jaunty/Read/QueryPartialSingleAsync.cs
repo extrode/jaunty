@@ -54,6 +54,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>, when the query returns no results or more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="QueryPartialSingleOrDefaultAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryPartialSingle{T}(IDbConnection, string)"/>
@@ -101,6 +102,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>, when the query returns no results or more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.
@@ -156,6 +158,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>, when the query returns no results or more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="CommandOptions{T}"/>
     /// <seealso cref="QueryPartialSingleAsync{T}(IDbConnection, string, CancellationToken)"/>
@@ -208,6 +211,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>, when the query returns no results or more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.

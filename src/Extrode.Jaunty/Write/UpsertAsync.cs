@@ -29,6 +29,8 @@ public static partial class Jaunty
     /// operations, except MySQL/MariaDB, which reports <c>0</c> on a key-only entity's conflict path
     /// (the generated <c>ON DUPLICATE KEY UPDATE key = key</c> is a no-op the driver does not count as
     /// an affected row unless the client requests found-rows).
+    /// On MySQL/MariaDB an update that changes the existing row reports <c>2</c>: the server counts
+    /// <c>ON DUPLICATE KEY UPDATE</c> as two affected rows (1 for an insert, 2 for a changed row).
     /// </returns>
     /// <remarks>
     /// <para>
@@ -75,7 +77,7 @@ public static partial class Jaunty
     /// int affected = await connection.UpsertAsync(product);
     /// 
     /// // First call: inserts the product (affected = 1)
-    /// // Second call with same Id: updates the product (affected = 1)
+    /// // Second call with same Id: updates the product (affected = 1; 2 on MySQL/MariaDB)
     /// </code>
     /// </example>
     /// <exception cref="InvalidOperationException">
@@ -119,6 +121,8 @@ public static partial class Jaunty
     /// operations, except MySQL/MariaDB, which reports <c>0</c> on a key-only entity's conflict path
     /// (the generated <c>ON DUPLICATE KEY UPDATE key = key</c> is a no-op the driver does not count as
     /// an affected row unless the client requests found-rows).
+    /// On MySQL/MariaDB an update that changes the existing row reports <c>2</c>: the server counts
+    /// <c>ON DUPLICATE KEY UPDATE</c> as two affected rows (1 for an insert, 2 for a changed row).
     /// </returns>
     /// <remarks>
     /// <para>
