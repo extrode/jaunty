@@ -471,18 +471,30 @@ public static class CsvImportExtensions
 
     // Runs inside the caller's CancellationTokenSource.Cancel(), so nothing may escape it: Kill
     // throws InvalidOperationException once the process has exited, Win32Exception (.NET Framework)
-    // when it exits between Kill's own check and TerminateProcess, and NotSupportedException for a
-    // process it cannot kill.
+    // when it exits between Kill's own check and TerminateProcess, NotSupportedException for a
+    // process it cannot kill, and AggregateException when part of the tree could not be killed.
     internal static void KillIgnoringExit(Action kill)
     {
         try
         {
             kill();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException or AggregateException)
         {
             // Already exited, or exiting.
         }
+    }
+
+    // A package-manager shim (Chocolatey's ShimGen, Scoop) runs the real sqlite3 as a child that
+    // inherits the redirected pipes, so killing only the shim leaves the reads below waiting for
+    // the child to finish. netstandard2.0 has no tree kill and kills the shim alone.
+    internal static void KillProcessTree(Process process)
+    {
+#if NET
+        process.Kill(entireProcessTree: true);
+#else
+        process.Kill();
+#endif
     }
 
     private static long ImportViaSqliteCli(string dbPath, string tableName, string filePath, CsvImportOptions options, bool tableExists, CancellationToken cancellationToken)
@@ -577,7 +589,7 @@ public static class CsvImportExtensions
 
         // Killing the process ends both reads and the wait below, so a cancelled import stops
         // here instead of running until sqlite3 exits by itself.
-        using CancellationTokenRegistration killOnCancel = cancellationToken.Register(() => KillIgnoringExit(process.Kill));
+        using CancellationTokenRegistration killOnCancel = cancellationToken.Register(() => KillIgnoringExit(() => KillProcessTree(process)));
 
         // stdout is drained concurrently with stderr: nothing reads it otherwise, and a CLI that
         // writes enough to fill the pipe buffer blocks before it exits.
