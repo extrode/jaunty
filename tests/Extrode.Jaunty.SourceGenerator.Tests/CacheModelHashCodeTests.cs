@@ -131,9 +131,9 @@ public sealed class CacheModelHashCodeTests
     [Fact]
     public void ParameterSite_UnrootableHashesTypeAndLocation()
     {
-        Location location = Location.Create("a.cs", new TextSpan(0, 1), new LinePositionSpan(default, new LinePosition(0, 1)));
+        Location location = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText("class A { }", path: "a.cs").GetRoot().GetLocation();
         object site = Site("Unrootable", "System.Object", location);
-        int expected = unchecked(((0 * 397) ^ H("System.Object")) * 397) ^ location.GetHashCode();
+        int expected = unchecked(((0 * 397) ^ H("System.Object")) * 397) ^ LocationInfo.From(location)!.Value.GetHashCode();
 
         Assert.Equal(expected, site.GetHashCode());
     }

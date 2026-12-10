@@ -115,7 +115,7 @@ public partial class JauntyGenerator
         context.RegisterSourceOutput(
             sites.Where(static site => site is { UnrootableType: not null }),
             static (spc, site) => spc.ReportDiagnostic(Diagnostic.Create(
-                UnrootableParameterTypeDescriptor, site!.Value.Location, site.Value.UnrootableType)));
+                UnrootableParameterTypeDescriptor, site!.Value.Location?.ToLocation(), site.Value.UnrootableType)));
     }
 
     /// <summary>
@@ -155,9 +155,15 @@ public partial class JauntyGenerator
     /// What one Extrode.Jaunty call site's parameters argument turned out to be: something to root, something
     /// to warn about, or neither.
     /// </summary>
+    /// <remarks>
+    /// AUD-R43 F29-1: the location is a <see cref="LocationInfo"/>, not a <see cref="Location"/>. A
+    /// <see cref="Location"/> roots its whole <see cref="SyntaxTree"/>, so every unrootable call site
+    /// kept its file's tree alive in the driver cache for the IDE session - the defect AUD-R35-230
+    /// fixed in <c>HandWrittenMapper</c>.
+    /// </remarks>
     private readonly struct ParameterSite : IEquatable<ParameterSite>
     {
-        private ParameterSite(ParameterRoot? root, string? unrootableType, Location? location)
+        private ParameterSite(ParameterRoot? root, string? unrootableType, LocationInfo? location)
         {
             Root = root;
             UnrootableType = unrootableType;
@@ -168,11 +174,11 @@ public partial class JauntyGenerator
             => new(new ParameterRoot(expression, isWitness), unrootableType: null, location: null);
 
         public static ParameterSite Unrootable(string typeDisplay, Location location)
-            => new(root: null, typeDisplay, location);
+            => new(root: null, typeDisplay, LocationInfo.From(location));
 
         public ParameterRoot? Root { get; }
         public string? UnrootableType { get; }
-        public Location? Location { get; }
+        public LocationInfo? Location { get; }
 
         public bool Equals(ParameterSite other)
             => Nullable.Equals(Root, other.Root)
