@@ -76,7 +76,11 @@ public sealed class LoggingConfiguration
     /// word</em> anywhere in the parameter name - see <see cref="SensitiveParameterMatching"/>. So the
     /// seeded <c>Password</c> also masks <c>NewPassword</c>, <c>PasswordHash</c> and
     /// <c>password_hash</c>, and the seeded <c>Token</c> also masks <c>AccessToken</c> and
-    /// <c>RefreshToken</c> - but not <c>TokenizerVersion</c>, where "Token" is not a word.
+    /// <c>RefreshToken</c> - but not <c>TokenizerVersion</c>, where "Token" is not a word. A word
+    /// also matches with or without a trailing plural <c>s</c>, so the seeded <c>Credentials</c>
+    /// masks <c>UserCredential</c> and the seeded <c>ApiKey</c> masks <c>ApiKeys</c>. Under
+    /// <see cref="Configuration.SensitiveParameterMatching.Exact"/> none of this applies: only the
+    /// whole name, as configured, is masked.
     /// </para>
     /// <para>
     /// Seeded by default: "Password", "Secret", "Token", "ApiKey", "ApiSecret", "Credentials",
@@ -171,18 +175,20 @@ public sealed class LoggingConfiguration
         for (int c = 0; c < candidate.Count; c++)
         {
             string word = candidate[c];
-            if (word.Length != length)
+            if (word.Length < length - 1 || word.Length > length + 1)
                 continue;
 
             int position = 0;
             bool matched = true;
-            for (int i = 0; i < needle.Count && matched; i++)
+            for (int i = 0; i < needle.Count - 1 && matched; i++)
             {
                 matched = string.Compare(word, position, needle[i], 0, needle[i].Length, StringComparison.OrdinalIgnoreCase) == 0;
                 position += needle[i].Length;
             }
 
-            if (matched)
+            // AUD-R43 F01-1: the last word may differ by a plural "s", as in WordMatches, so
+            // "apikeys" matches ApiKey.
+            if (matched && word.Length - position >= 2 && WordMatches(word.Substring(position), needle[needle.Count - 1]))
                 return true;
         }
 
@@ -256,7 +262,30 @@ public sealed class LoggingConfiguration
         return words;
     }
 
-    /// <summary>Whether <paramref name="needle"/>'s words appear consecutively in <paramref name="candidate"/>.</summary>
+    /// <summary>
+    /// Whether two words are the same word, ignoring case and a plural <c>s</c> on either side.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F01-1: words were compared for equality only, so the seeded <c>Credentials</c> did
+    /// not mask <c>@Credential</c> or <c>UserCredential</c>, and <c>Token</c>, <c>Secret</c>,
+    /// <c>Password</c> and <c>ApiKey</c> did not mask <c>Tokens</c>, <c>ClientSecrets</c>,
+    /// <c>OldPasswords</c> or <c>ApiKeys</c>.
+    /// </remarks>
+    private static bool WordMatches(string word, string needle)
+    {
+        if (word.Length == needle.Length)
+            return string.Equals(word, needle, StringComparison.OrdinalIgnoreCase);
+
+        string longer = word.Length > needle.Length ? word : needle;
+        string shorter = ReferenceEquals(longer, word) ? needle : word;
+
+        return longer.Length == shorter.Length + 1
+            && shorter.Length >= 2
+            && longer[longer.Length - 1] is 's' or 'S'
+            && string.Compare(longer, 0, shorter, 0, shorter.Length, StringComparison.OrdinalIgnoreCase) == 0;
+    }
+
+    /// <summary>Whether <paramref name="needle"/>'s words appear consecutively in <paramref name="candidate"/>, as <see cref="WordMatches"/> compares them.</summary>
     private static bool ContainsSequence(List<string> candidate, List<string> needle)
     {
         if (needle.Count > candidate.Count)
@@ -267,7 +296,7 @@ public sealed class LoggingConfiguration
             bool matched = true;
             for (int i = 0; i < needle.Count; i++)
             {
-                if (!string.Equals(candidate[offset + i], needle[i], StringComparison.OrdinalIgnoreCase))
+                if (!WordMatches(candidate[offset + i], needle[i]))
                 {
                     matched = false;
                     break;

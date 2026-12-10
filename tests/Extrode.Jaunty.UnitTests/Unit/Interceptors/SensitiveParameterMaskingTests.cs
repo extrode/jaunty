@@ -294,6 +294,36 @@ public class SensitiveParameterMaskingTests
     }
 
     [Theory]
+    [InlineData("@Credential")]
+    [InlineData("UserCredential")]
+    [InlineData("StoredCredential")]
+    [InlineData("@Tokens")]
+    [InlineData("ClientSecrets")]
+    [InlineData("OldPasswords")]
+    [InlineData("ApiKeys")]
+    [InlineData("api_keys")]
+    [InlineData("apikeys")]
+    [InlineData("PrivateKeys")]
+    public async Task WholeWordMatching_MasksTheSingularOrPluralOfASeededName(string name)
+    {
+        string line = await LogLineFor(new Dictionary<string, object?> { [name] = "hunter2" });
+
+        Assert.DoesNotContain("hunter2", line, StringComparison.Ordinal);
+        Assert.Contains(Masked, line, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Tokenss")]
+    [InlineData("Passwordless")]
+    [InlineData("apikeyss")]
+    public async Task WholeWordMatching_LeavesAWordLongerThanAPluralOfASeededName(string name)
+    {
+        string line = await LogLineFor(new Dictionary<string, object?> { [name] = "visible-value" });
+
+        Assert.Contains("visible-value", line, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("Api_Key")]
     [InlineData("UserPassword")]
     [InlineData("Passwor")]

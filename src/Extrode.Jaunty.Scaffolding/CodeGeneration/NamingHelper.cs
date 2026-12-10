@@ -154,6 +154,42 @@ public static class NamingHelper
         ("dies", "die"),
     ];
 
+    // AUD-R43 F24-1: the generic -s rule skips every -us and -is word, because Status, Campus,
+    // Census, Axis and Analysis are singulars - so the regular plurals whose singular ends in a
+    // vowel u or i and adds a bare -s (Menus, Gurus, Taxis, Wikis) came back unchanged. No shape
+    // separates Menus from Status; it is a lexical fact about each word, so the class is
+    // enumerated like the others. The lower-case acronyms (apis, skus) are listed because
+    // ToPascalCase gives them no capitals for the acronym rule in Singularize to see.
+    // Ordered longest-suffix-first.
+    private static readonly (string Plural, string Singular)[] VowelSSingulars =
+    [
+        ("martinis", "martini"),
+        ("safaris", "safari"),
+        ("sudokus", "sudoku"),
+        ("bikinis", "bikini"),
+        ("salamis", "salami"),
+        ("haikus", "haiku"),
+        ("khakis", "khaki"),
+        ("emojis", "emoji"),
+        ("menus", "menu"),
+        ("gurus", "guru"),
+        ("taxis", "taxi"),
+        ("wikis", "wiki"),
+        ("kiwis", "kiwi"),
+        ("alibis", "alibi"),
+        ("yetis", "yeti"),
+        ("tutus", "tutu"),
+        ("emus", "emu"),
+        ("gnus", "gnu"),
+        ("skis", "ski"),
+        ("kpis", "kpi"),
+        ("uris", "uri"),
+        ("apis", "api"),
+        ("skus", "sku"),
+        ("cpus", "cpu"),
+        ("gpus", "gpu"),
+    ];
+
     /// <summary>
     /// Derives a generated entity class name from a table name, applying PascalCase
     /// conversion, optional singularization, prefix/suffix, and identifier escaping.
@@ -318,6 +354,16 @@ public static class NamingHelper
         if (fAlternating != null)
             return fAlternating;
 
+        // AUD-R43 F24-1: an upper-case run of two or more letters followed by a lower-case s is a
+        // pluralised acronym (SKUs, APIs, OrderKPIs), whatever letter the acronym ends in. Checked
+        // before VowelSSingulars, which would recase SKUs as Sku.
+        if (IsPluralAcronym(word))
+            return word[..^1];
+
+        var vowelS = TrySingularizeBySuffix(word, VowelSSingulars);
+        if (vowelS != null)
+            return vowelS;
+
         // -s -> remove s (but not for words ending in -ss, -us, -is)
         if (word.EndsWith("s", StringComparison.OrdinalIgnoreCase) &&
             !word.EndsWith("ss", StringComparison.OrdinalIgnoreCase) &&
@@ -365,6 +411,14 @@ public static class NamingHelper
         }
 
         return null;
+    }
+
+    private static bool IsPluralAcronym(string word)
+    {
+        if (word.Length < 3 || word[^1] != 's')
+            return false;
+
+        return char.IsUpper(word[^2]) && char.IsUpper(word[^3]);
     }
 
     private static bool IsAllCaps(string word)

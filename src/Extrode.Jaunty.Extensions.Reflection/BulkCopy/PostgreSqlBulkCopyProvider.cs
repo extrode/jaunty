@@ -131,6 +131,7 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
 
         // Build COPY command
         var copyCommand = BuildCopyCommand(schemaName, tableName, data);
+        Type?[] columnTypes = ReadColumnTypes(npgsqlConnection, BuildColumnTypeProbe(schemaName, tableName, data));
 
         // Begin binary import — must be called on the actual NpgsqlConnection
         var importer = BeginBinaryImportMethod.Invoke(npgsqlConnection, new object[] { copyCommand });
@@ -156,6 +157,8 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
                     }
                     else
                     {
+                        value = ConvertToColumnType(value, columnTypes[i]);
+
                         // Use Write<T> with the actual runtime type to avoid boxing/type issues
                         // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); late-bound Npgsql bulk-copy API, null and unused when Npgsql is absent.
                         MethodInfo writeMethod = WriteMethodCache.GetOrAdd(value.GetType(), t => writeGenericMethod.MakeGenericMethod(t));
@@ -235,6 +238,7 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         // all. Documented per provider on BulkCopyOptions; pinned by BulkCopyIdentityModeTests.
 
         var copyCommand = BuildCopyCommand(schemaName, tableName, data);
+        Type?[] columnTypes = await ReadColumnTypesAsync(npgsqlConnection, BuildColumnTypeProbe(schemaName, tableName, data), cancellationToken).ConfigureAwait(false);
 
         // BeginBinaryImportAsync returns Task<NpgsqlBinaryImporter>
         if (BeginBinaryImportAsyncMethod.Invoke(npgsqlConnection, new object[] { copyCommand, cancellationToken }) is not Task importerTask)
@@ -271,6 +275,8 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
                     }
                     else
                     {
+                        value = ConvertToColumnType(value, columnTypes[i]);
+
                         // Use WriteAsync<T> with the actual runtime type. Calling the
                         // synchronous Write<T> here (as opposed to WriteAsync<T>) corrupts
                         // NpgsqlBinaryImporter's internal state machine when mixed with the
@@ -372,6 +378,84 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         var columns = string.Join(", ", columnNames);
         return $"COPY {qualifiedTableName} ({columns}) FROM STDIN BINARY";
     }
+
+    /// <summary>
+    /// Builds the query that reads the destination columns' types: the COPY's column list, no rows.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F03-1: the binary COPY format takes each value in exactly its column's encoding, and
+    /// <c>Write&lt;T&gt;</c> encodes in the default PostgreSQL type for <c>T</c>. An <c>int</c>
+    /// property mapped to a <c>BIGINT</c> column went out as a 4-byte int4 and the server rejected
+    /// the row, though <c>Insert</c> and the loop <c>BulkInsert</c> path work for the same entity
+    /// because the server casts their parameters. The column types read here let
+    /// <see cref="ConvertToColumnType"/> close that gap before the value is written.
+    /// </remarks>
+    internal static string BuildColumnTypeProbe(string? schemaName, string tableName, IDataReader data)
+    {
+        string qualifiedTableName = Dialect.EscapeTableName(schemaName, tableName);
+
+        var columnNames = new List<string>();
+        for (int i = 0; i < data.FieldCount; i++)
+            columnNames.Add(Dialect.EscapeColumnName(data.GetName(i)));
+
+        return $"SELECT {string.Join(", ", columnNames)} FROM {qualifiedTableName} LIMIT 0";
+    }
+
+    private static Type?[] ReadColumnTypes(IDbConnection npgsqlConnection, string probe)
+    {
+        using IDbCommand command = npgsqlConnection.CreateCommand();
+        command.CommandText = probe;
+
+        using IDataReader reader = command.ExecuteReader();
+        return FieldTypes(reader);
+    }
+
+    private static async ValueTask<Type?[]> ReadColumnTypesAsync(IDbConnection npgsqlConnection, string probe, CancellationToken cancellationToken)
+    {
+        if (npgsqlConnection is not DbConnection dbConnection)
+            return ReadColumnTypes(npgsqlConnection, probe);
+
+        using DbCommand command = dbConnection.CreateCommand();
+        command.CommandText = probe;
+
+        using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return FieldTypes(reader);
+    }
+
+    private static Type?[] FieldTypes(IDataReader reader)
+    {
+        var types = new Type?[reader.FieldCount];
+        for (int i = 0; i < types.Length; i++)
+            types[i] = reader.GetFieldType(i);
+
+        return types;
+    }
+
+    /// <summary>
+    /// Converts a numeric or enum cell to its destination column's numeric CLR type, so
+    /// <c>Write&lt;T&gt;</c> encodes it in the column's PostgreSQL type. Any other value, or a
+    /// value already of the column's type, is returned unchanged.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F03-1; see <see cref="BuildColumnTypeProbe"/>. A value that does not fit the column
+    /// throws <see cref="OverflowException"/> here, where the server would have rejected it too.
+    /// </remarks>
+    internal static object ConvertToColumnType(object value, Type? columnType)
+    {
+        if (columnType is null || value.GetType() == columnType || !IsNumeric(columnType))
+            return value;
+
+        if (value is not Enum && !IsNumeric(value.GetType()))
+            return value;
+
+        return Convert.ChangeType(value, columnType, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static bool IsNumeric(Type type) =>
+        type == typeof(short) || type == typeof(int) || type == typeof(long)
+        || type == typeof(byte) || type == typeof(sbyte) || type == typeof(ushort)
+        || type == typeof(uint) || type == typeof(ulong)
+        || type == typeof(float) || type == typeof(double) || type == typeof(decimal);
 
     /// <summary>
     /// Finds the generic Write&lt;T&gt;(T value) method on NpgsqlBinaryImporter.
