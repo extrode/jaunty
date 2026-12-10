@@ -121,6 +121,26 @@ public class RemoteWriteBackTests : IDisposable
     }
 
     [Fact]
+    public void Save_ToARemoteUrl_InstallsTheExtensionExplicitly()
+    {
+        using DuckDb db = OpenRowsWithUnreachableExtensionRepository();
+
+        Exception ex = Assert.ThrowsAny<Exception>(() => db.Save<Row>("s3://bucket/out.csv"));
+
+        Assert.Contains("127.0.0.1:9", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaveAsync_ToARemoteUrl_InstallsTheExtensionExplicitly()
+    {
+        using DuckDb db = OpenRowsWithUnreachableExtensionRepository();
+
+        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await db.SaveAsync<Row>("s3://bucket/out.csv"));
+
+        Assert.Contains("127.0.0.1:9", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ALocalOutputPath_IsStillResolvedToAFullPath()
     {
         var options = new FlatFileOptions();
