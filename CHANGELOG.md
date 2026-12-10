@@ -9,6 +9,8 @@ default lives in `src/Directory.Build.props`.
 
 ## [Unreleased]
 
+## [1.0.0-rc.6] - 2026-12-10
+
 ### Breaking changes
 
 - A parameters object whose property names differ only in case (`new { Id = 1, ID = 2 }`) throws `ArgumentException`; the later value used to be bound silently.
