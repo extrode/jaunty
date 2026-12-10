@@ -370,6 +370,10 @@ internal static class MetadataCache<T>
 
         Action<T, IDataRecord, int> fallback = CreateFallbackSetter(property, propertyType, underlyingType);
 
+        // AUD-R43 F04-2: the handler result is assigned through a compiled delegate, as the
+        // default path assigns, rather than PropertyInfo.SetValue per row.
+        Action<T, object?> assign = CreateAssigner(property);
+
         // TypeHandlerRegistry is process-wide state: JauntyConfig.Configure fills it at startup, and
         // Reset() and Extrode.Jaunty's own tests change it later.
         // This setter is compiled when a Snapshot is built and reused for every read until the
@@ -390,11 +394,11 @@ internal static class MetadataCache<T>
                     // binder now does, rather than only when the property is Nullable<T>.
                     if (convertedValue is not null && !underlyingType.IsInstanceOfType(convertedValue))
                     {
-                        property.SetValue(target, DbValueConverter.ChangeType(convertedValue, underlyingType));
+                        assign(target, DbValueConverter.ChangeType(convertedValue, underlyingType));
                     }
                     else
                     {
-                        property.SetValue(target, convertedValue);
+                        assign(target, convertedValue);
                     }
                 }
                 catch (Exception ex)
@@ -459,6 +463,8 @@ internal static class MetadataCache<T>
     /// <summary>Reads an enum stored as its name, falling back to a numeric representation.</summary>
     private static Action<T, IDataRecord, int> CreateStringEnumSetter(PropertyInfo property, Type underlyingType)
     {
+        Action<T, object?> assign = CreateAssigner(property);
+
         return (target, record, index) =>
         {
             object dbValue = record.GetValue(index);
@@ -485,10 +491,38 @@ internal static class MetadataCache<T>
                 }
             }
 
-            // convertedValue is already boxed as underlyingType (the enum type); reflection's
-            // SetValue handles boxing it into a Nullable<TEnum> property without further conversion.
-            property.SetValue(target, convertedValue);
+            // convertedValue is already boxed as underlyingType (the enum type), which unboxes
+            // into a TEnum or Nullable<TEnum> property without further conversion.
+            assign(target, convertedValue);
         };
+    }
+
+    /// <summary>
+    /// A compiled <c>target.Property = (TProperty)value</c>, for the read paths that produce a boxed
+    /// value: a registered type handler's result and a string-stored enum.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F04-2: both paths called <see cref="PropertyInfo.SetValue(object, object)"/> per row,
+    /// so a 100k-row read with two string-stored enum columns made 200k reflection invokes, where a
+    /// numeric-stored enum on the same entity assigned through a compiled delegate. A null assigned
+    /// to a non-nullable value type stores its default, as <c>SetValue</c> did.
+    /// </remarks>
+    private static Action<T, object?> CreateAssigner(PropertyInfo property)
+    {
+        ParameterExpression target = Expression.Parameter(typeof(T));
+        ParameterExpression value = Expression.Parameter(typeof(object));
+        Type propertyType = property.PropertyType;
+
+        Expression converted = propertyType.IsValueType && Nullable.GetUnderlyingType(propertyType) is null
+            ? Expression.Condition(
+                Expression.Equal(value, Expression.Constant(null)),
+                Expression.Default(propertyType),
+                Expression.Convert(value, propertyType))
+            : Expression.Convert(value, propertyType);
+
+        BinaryExpression assign = Expression.Assign(Expression.Property(target, property), converted);
+        // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); reflection mapping path that source generation replaces.
+        return Expression.Lambda<Action<T, object?>>(assign, target, value).Compile();
     }
 
     /// <summary>The default path: Convert.ChangeType via a compiled expression tree.</summary>

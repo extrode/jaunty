@@ -161,6 +161,85 @@ public class TypeHandlerReadPathReflectionTests : IDisposable
         Assert.IsType<FormatException>(ex.InnerException);
     }
 
+    public enum Mood { Calm, Angry }
+
+    public sealed class SetterFailure(string message) : Exception(message);
+
+    [Table("type_handler_read_guarded")]
+    public class Guarded
+    {
+        [Key]
+        public int Id { get; set; }
+
+        public Guid Token
+        {
+            get => Guid.Empty;
+            set => throw new SetterFailure("token setter");
+        }
+
+        [EnumStorage(EnumStorage.String)]
+        public Mood Mood
+        {
+            get => Mood.Calm;
+            set => throw new SetterFailure("mood setter");
+        }
+    }
+
+    [Table("type_handler_read_counters")]
+    public class Counter
+    {
+        [Key]
+        public int Id { get; set; }
+        public Guid Token { get; set; } = Guid.NewGuid();
+    }
+
+    private sealed class BoxedNullHandler : ITypeHandler
+    {
+        public object? Parse(object? dbValue) => null;
+        public object? ToDbValue(object? value) => value?.ToString();
+    }
+
+    [Fact]
+    public void HandledPropertyWhoseSetterThrows_WrapsTheSettersOwnException()
+    {
+        JauntyConfig.Reconfigure(jc => jc.RegisterTypeHandler(new StringGuidHandler()));
+
+        var reader = new SingleRowReader(["Token"], [Guid.NewGuid().ToString()]);
+
+        PropertySetter<Guarded>[] setters = MetadataCache<Guarded>.GetSetters(reader, MappingMode.Projection);
+        Assert.True(reader.Read());
+
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => setters[0].Set(new Guarded(), reader));
+
+        Assert.IsType<SetterFailure>(ex.InnerException);
+    }
+
+    [Fact]
+    public void StringStoredEnumWhoseSetterThrows_ThrowsTheSettersOwnException()
+    {
+        var reader = new SingleRowReader(["Mood"], ["Angry"]);
+
+        PropertySetter<Guarded>[] setters = MetadataCache<Guarded>.GetSetters(reader, MappingMode.Projection);
+        Assert.True(reader.Read());
+
+        Assert.Throws<SetterFailure>(() => setters[0].Set(new Guarded(), reader));
+    }
+
+    [Fact]
+    public void HandlerReturningNullForANonNullableValueType_StoresTheDefault()
+    {
+        TypeHandlerRegistry.Register(typeof(Guid), new BoxedNullHandler());
+
+        var reader = new SingleRowReader(["Token"], ["anything"]);
+
+        PropertySetter<Counter>[] setters = MetadataCache<Counter>.GetSetters(reader, MappingMode.Projection);
+        var counter = new Counter();
+        Assert.True(reader.Read());
+        setters[0].Set(counter, reader);
+
+        Assert.Equal(Guid.Empty, counter.Token);
+    }
+
     private sealed class SingleRowReader(string[] names, object[] values) : IDataReader
     {
         private int _row;
