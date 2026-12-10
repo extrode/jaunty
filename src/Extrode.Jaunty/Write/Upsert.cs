@@ -259,7 +259,7 @@ public static partial class Jaunty
             ColumnMetadata col = insertColumns[i];
 
             IDbDataParameter param = command.CreateParameter();
-            param.ParameterName = "@" + col.ColumnName;
+            param.ParameterName = "@" + PlaceholderName.For(col.ColumnName);
             param.Value = ParameterBinder.ApplyTypeHandlerIfNeeded(GetColumnValue(col, entity), col.Property, col.EnumStorageOverride) ?? DBNull.Value;
             command.Parameters.Add(param);
             addedParams.Add(col.ColumnName);
@@ -273,7 +273,7 @@ public static partial class Jaunty
                 continue;
 
             IDbDataParameter param = command.CreateParameter();
-            param.ParameterName = "@" + col.ColumnName;
+            param.ParameterName = "@" + PlaceholderName.For(col.ColumnName);
             param.Value = ParameterBinder.ApplyTypeHandlerIfNeeded(GetColumnValue(col, entity), col.Property, col.EnumStorageOverride) ?? DBNull.Value;
             command.Parameters.Add(param);
         }

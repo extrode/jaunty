@@ -402,7 +402,7 @@ public static class JauntyReflectionExtensions
         for (int i = 0; i < columns.Count; i++)
         {
             PropertyInfo property = columns[i].Property!;
-            result[i] = ("@" + columns[i].ColumnName, ResolveGetter(contexts, property), BuildValueConverter(property));
+            result[i] = ("@" + global::Extrode.Jaunty.Internals.Write.PlaceholderName.For(columns[i].ColumnName), ResolveGetter(contexts, property), BuildValueConverter(property));
         }
         return result;
     }

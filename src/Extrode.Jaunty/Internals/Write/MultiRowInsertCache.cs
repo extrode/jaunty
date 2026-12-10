@@ -236,5 +236,5 @@ internal static class MultiRowInsertCache
         return stems;
     }
 
-    private static bool IsPlaceholderChar(char c) => c == '_' || char.IsLetterOrDigit(c);
+    internal static bool IsPlaceholderChar(char c) => c == '_' || char.IsLetterOrDigit(c);
 }

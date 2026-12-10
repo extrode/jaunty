@@ -1,6 +1,7 @@
 using System.Data;
 
 using Extrode.Jaunty.Internals.Entity;
+using Extrode.Jaunty.Internals.Write;
 
 namespace Extrode.Jaunty;
 
@@ -15,7 +16,7 @@ public static partial class Jaunty
             ColumnMetadata col = columns[i];
 
             IDbDataParameter param = command.CreateParameter();
-            param.ParameterName = "@" + col.ColumnName;
+            param.ParameterName = "@" + PlaceholderName.For(col.ColumnName);
             command.Parameters.Add(param);
         }
     }
@@ -30,7 +31,7 @@ public static partial class Jaunty
             ColumnMetadata col = updateColumns[i];
 
             IDbDataParameter param = command.CreateParameter();
-            param.ParameterName = "@" + col.ColumnName;
+            param.ParameterName = "@" + PlaceholderName.For(col.ColumnName);
             command.Parameters.Add(param);
         }
 
@@ -38,7 +39,7 @@ public static partial class Jaunty
         {
             ColumnMetadata key = primaryKeys[i];
             IDbDataParameter param = command.CreateParameter();
-            param.ParameterName = "@" + key.ColumnName;
+            param.ParameterName = "@" + PlaceholderName.For(key.ColumnName);
             command.Parameters.Add(param);
         }
     }
@@ -51,7 +52,7 @@ public static partial class Jaunty
         {
             ColumnMetadata key = deleteColumns[i];
             IDbDataParameter param = command.CreateParameter();
-            param.ParameterName = "@" + key.ColumnName;
+            param.ParameterName = "@" + PlaceholderName.For(key.ColumnName);
             command.Parameters.Add(param);
         }
     }
