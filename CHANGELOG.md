@@ -32,6 +32,7 @@ default lives in `src/Directory.Build.props`.
 - `FlatFileImporter.OpenAsync` rejects two sources with the same table name; DuckDB `Update`/`Delete` translate the predicate before promoting a view.
 - Fluent: parameter names no longer collide between WHERE and EXISTS visitors; `x.Value` on a nullable column names the column in WHERE, JOIN and EXISTS; SQL Server set operations paged without `ORDER BY` no longer fail with Msg 104; arity-3/4 `SelectAll` and `Insert` describe their parameters once for interceptor and logger.
 - Async batch and bulk paths call `PrepareAsync` on net8.0+; a diagnostic subscriber that throws on "executing" no longer stops the command; an out-of-range `TimeSpan` read into `TimeOnly` names the valid range.
+- A cancelled `ImportCsv` through a package-manager `sqlite3` shim (Chocolatey, Scoop) stops at once on net8.0+: the whole CLI process tree is killed.
 - Scaffolding: the duplicate-class-name error gives advice that can resolve it.
 - XML docs and API reference examples corrected across `Query*`, `BulkInsert*`, `Insert*`, `TypeHandler`, `ISqlDialect.GenerateLength` and configuration.
 

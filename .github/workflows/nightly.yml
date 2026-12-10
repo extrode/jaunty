@@ -136,10 +136,17 @@ jobs:
       # CsvImport's file-based SQLite path shells out to the sqlite3 CLI. ubuntu-latest ships
       # it; windows-latest does not, so every CsvImportTests case on that path failed with
       # "The system cannot find the file specified".
+      # Chocolatey puts a ShimGen shim on PATH that runs the real sqlite3.exe as a child. On
+      # net472 a cancelled import kills only the shim, and the child keeps the pipes open until it
+      # finishes, so the real executable's folder goes on PATH ahead of the shim.
       - name: Install sqlite3 CLI
+        shell: pwsh
         run: |
           choco install sqlite --no-progress -y
-          sqlite3 -version
+          $real = Get-ChildItem "$env:ChocolateyInstall\lib\sqlite" -Recurse -Filter sqlite3.exe | Select-Object -First 1
+          if (-not $real) { throw "sqlite3.exe not found under $env:ChocolateyInstall\lib\sqlite" }
+          $real.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & $real.FullName -version
 
       - name: Restore
         run: dotnet restore Jaunty.slnx
