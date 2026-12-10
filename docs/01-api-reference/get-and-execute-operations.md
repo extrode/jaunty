@@ -157,7 +157,8 @@ int totalRowsAffected = connection.ExecuteBatch(
 
 **Notes:**
 - Reuses a single `IDbCommand` across all parameter sets, re-binding parameters each iteration — more efficient than calling `Execute` in a loop.
-- `null` entries in `parameterSets` are skipped.
+- A `null` entry in `parameterSets` throws `ArgumentException` naming its index.
+- Returns `-1` when the provider reported no row count for at least one set (a stored procedure that runs `SET NOCOUNT ON`, DDL). Every set still runs.
 - Wrap in a transaction (via `CommandOptions.WithTransaction(...)`) if the batch must be all-or-nothing.
 
 ### ExecuteBatchAsync
