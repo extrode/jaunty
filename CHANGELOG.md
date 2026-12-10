@@ -52,6 +52,21 @@ default lives in `src/Directory.Build.props`.
 - MySQL bulk-copy dialect wrapper keeps the fractional `AVG`; setter-only properties are skipped by the metadata builder; the `System.Data.SqlClient` fallback names its own assembly.
 - Source generator escapes keyword-named properties in the parameter-rooting witness.
 
+## [1.0.0-rc.5] - 2026-10-30
+
+### Fixed
+
+- The NuGet icon is the flame on a transparent background, so it reads on nuget.org's light and dark themes.
+- The shipped packages' nuspec dependencies are back to the rc.3 set: rc.4's central transitive pinning had added pinned `Microsoft.Extensions.*.Abstractions`, `System.Diagnostics.DiagnosticSource`, `Microsoft.Bcl.AsyncInterfaces` and `Microsoft.CSharp` dependencies to five packages. `System.Security.Cryptography.Pkcs` is now pinned only in the non-shipping projects that pull it through SqlClient.
+
+## [1.0.0-rc.4] - 2026-10-30
+
+### Fixed
+
+- `System.Security.Cryptography.Pkcs` is pinned to the patched 8.0.2 (net8.0) and 10.0.13 (net10.0), past CVE-2026-84008 and CVE-2026-70162, which Microsoft.Data.SqlClient 7.1.0 pulled in transitively.
+- Fluent: a bool condition under more than one cast in `WhereExists` or a JOIN (`(bool)(object)flag`) is compared to TRUE instead of being emitted as a bare column or parameter, which SQL Server rejects as a condition.
+- Pre-release tags (`-rc.N`) are marked as pre-release on the GitHub Release.
+
 ## [1.0.0-rc.3] - 2026-10-02
 
 ### Breaking changes
