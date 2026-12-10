@@ -448,8 +448,16 @@ internal sealed class PostgreSqlBulkCopyProvider : IBulkCopyProvider
         if (value is not Enum && !IsNumeric(value.GetType()))
             return value;
 
+        // A fractional value bound for an integer column is left for the server to reject, as it
+        // did before: Convert.ChangeType would round 2.5m to 2 and store a different number.
+        if (IsFractional(value.GetType()) && !IsFractional(columnType))
+            return value;
+
         return Convert.ChangeType(value, columnType, System.Globalization.CultureInfo.InvariantCulture);
     }
+
+    private static bool IsFractional(Type type) =>
+        type == typeof(float) || type == typeof(double) || type == typeof(decimal);
 
     private static bool IsNumeric(Type type) =>
         type == typeof(short) || type == typeof(int) || type == typeof(long)

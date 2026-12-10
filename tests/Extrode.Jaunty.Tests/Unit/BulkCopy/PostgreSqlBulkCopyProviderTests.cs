@@ -182,6 +182,16 @@ public class PostgreSqlBulkCopyProviderTests
         Assert.Equal((short)2, Assert.IsType<short>(converted));
     }
 
+    [Theory]
+    [InlineData(typeof(int))]
+    [InlineData(typeof(long))]
+    [InlineData(typeof(short))]
+    public void ConvertToColumnType_FractionalToIntegerColumn_ReturnsTheValueUnchanged(Type columnType)
+    {
+        Assert.Equal(2.5m, PostgreSqlBulkCopyProvider.ConvertToColumnType(2.5m, columnType));
+        Assert.Equal(2.5d, PostgreSqlBulkCopyProvider.ConvertToColumnType(2.5d, columnType));
+    }
+
     [Fact]
     public void ConvertToColumnType_ValueThatDoesNotFit_Throws()
     {
