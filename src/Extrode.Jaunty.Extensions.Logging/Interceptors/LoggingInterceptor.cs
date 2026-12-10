@@ -123,27 +123,43 @@ public sealed class LoggingInterceptor : ISyncCommandInterceptor
         minimum > LogLevel.Warning && minimum != LogLevel.None ? minimum : LogLevel.Warning;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// AUD-R43 F01-2: some providers put a bound value in the error message - SQL Server's
+    /// duplicate-key errors 2601 and 2627 end with "The duplicate key value is (...)" - and loggers
+    /// render an attached exception with its message. So when <see cref="LoggingConfiguration.LogParameters"/>
+    /// is off, or the command binds a parameter <see cref="LoggingConfiguration.IsSensitiveParameter"/>
+    /// would mask, the entry carries the exception's type name in place of its message and does not
+    /// attach the exception object. Otherwise the message and the exception are logged as before.
+    /// </remarks>
     public ValueTask OnCommandFailedAsync(CommandContext context, Exception exception, CancellationToken cancellationToken)
     {
         if (!IsEnabledAtLevel(LogLevel.Error))
             return new ValueTask();
 
+        bool withhold = !_config.LogParameters
+            || (context.Parameters is not null && HasSensitiveParameter(context.Parameters));
+
+        Exception? attached = withhold ? null : exception;
+        string errorMessage = withhold
+            ? exception.GetType().FullName + " (message withheld: it may contain parameter values)"
+            : exception.Message;
+
         if (_config.LogExecutionTime)
         {
             _logger.LogError(
-                exception,
+                attached,
                 "Failed executing {CommandType} after {ElapsedMilliseconds:F2}ms: {ErrorMessage}",
                 GetCommandTypeDescription(context.CommandType),
                 context.Elapsed.TotalMilliseconds,
-                exception.Message);
+                errorMessage);
         }
         else
         {
             _logger.LogError(
-                exception,
+                attached,
                 "Failed executing {CommandType}: {ErrorMessage}",
                 GetCommandTypeDescription(context.CommandType),
-                exception.Message);
+                errorMessage);
         }
 
         return new ValueTask();
@@ -159,6 +175,40 @@ public sealed class LoggingInterceptor : ISyncCommandInterceptor
         _ => commandType.ToString()
     };
 
+
+    private bool HasSensitiveParameter(object parameters)
+    {
+        IDictionary<string, object?>? named = ParameterBinder.AsNamedValues(parameters);
+        if (named is not null)
+        {
+            foreach (KeyValuePair<string, object?> entry in named)
+            {
+                if (_config.IsSensitiveParameter(entry.Key))
+                    return true;
+            }
+
+            return false;
+        }
+
+        if (parameters is System.Collections.IDictionary dict)
+        {
+            foreach (System.Collections.DictionaryEntry entry in dict)
+            {
+                if (_config.IsSensitiveParameter(entry.Key?.ToString()))
+                    return true;
+            }
+
+            return false;
+        }
+
+        foreach (ParameterMetadata parameter in ParameterCache.Get(parameters.GetType()))
+        {
+            if (_config.IsSensitiveParameter(parameter.Name))
+                return true;
+        }
+
+        return false;
+    }
 
     private string FormatParameters(object parameters)
     {
