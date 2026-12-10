@@ -1,6 +1,10 @@
 using System.Data;
 using System.Dynamic;
 
+using Extrode.Jaunty.Dialects;
+using Extrode.Jaunty.Internals.Entity;
+using Extrode.Jaunty.Internals.Parameters;
+
 namespace Extrode.Jaunty.Fluent.Internals;
 
 /// <summary>
@@ -192,19 +196,52 @@ internal sealed class ParameterCollection
     }
 
     /// <summary>
-    /// Binds all parameters directly to the command (bypasses reflection-based ParameterBinder).
+    /// Binds all parameters directly to the command, converting each value as the core binder does.
     /// </summary>
-    public void BindTo(IDbCommand command)
+    /// <param name="command">The command to bind to.</param>
+    /// <param name="dialect">
+    /// When supplied, a <see cref="decimal"/> is also normalised through
+    /// <see cref="DecimalParameterBinding"/> after the conversion.
+    /// </param>
+    /// <remarks>
+    /// AUD-R43 F11-1/F11-2/F13-1/F15-1. This assigned each value as-is, so the fluent insert,
+    /// update/delete, joined <c>SelectAll</c> and grouped terminals bound a boxed enum or a raw
+    /// <c>ITypeHandler</c> type while the terminals that pass <see cref="ToParameterObject"/>
+    /// to core had the same value converted. Every raw path now goes through
+    /// <see cref="ToDbValue"/>.
+    /// </remarks>
+    public void BindTo(IDbCommand command, ISqlDialect? dialect = null)
     {
         for (int i = 0; i < _parameters.Count; i++)
         {
             (string? name, object? value) = _parameters[i];
             IDbDataParameter param = command.CreateParameter();
             param.ParameterName = name;
-            param.Value = value ?? DBNull.Value;
+            object? converted = ToDbValue(value);
+            if (dialect is not null)
+                converted = DecimalParameterBinding.Normalize(dialect, converted);
+            param.Value = converted ?? DBNull.Value;
             command.Parameters.Add(param);
         }
     }
+
+    /// <summary>
+    /// The value the core binder would bind for <paramref name="value"/> with no property context:
+    /// a registered type handler's database value, or an enum as its name or underlying integer
+    /// per <c>JauntyConfig.DefaultEnumStorage</c>.
+    /// </summary>
+    internal static object? ToDbValue(object? value) =>
+        ParameterBinder.ApplyTypeHandlerIfNeeded(value, propertyInfo: null);
+
+    /// <summary>
+    /// The value the core write paths bind for <paramref name="value"/> written to
+    /// <paramref name="column"/>, honouring the column's <c>[EnumStorage]</c>. With no column, the
+    /// value is returned unchanged and converted at bind time with the default storage.
+    /// </summary>
+    internal static object? ToColumnValue(object? value, ColumnMetadata? column) =>
+        column is null
+            ? value
+            : ParameterBinder.ApplyTypeHandlerIfNeeded(value, column.Property, column.EnumStorageOverride);
 
     /// <summary>
     /// Creates a parameter object suitable for Extrode.Jaunty's core Query methods.
