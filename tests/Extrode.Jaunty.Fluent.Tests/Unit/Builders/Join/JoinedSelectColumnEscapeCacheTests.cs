@@ -11,6 +11,7 @@ namespace Extrode.Jaunty.Fluent.Tests.Unit.Builders.Join;
 /// AUD-R38-088. The joined select lists escaped every column of every entity on each terminal,
 /// bypassing the per-dialect cache the other column-reference sites read from.
 /// </summary>
+[Collection(SerialCacheCollection.Name)]
 public class JoinedSelectColumnEscapeCacheTests
 {
     private readonly EscapeCountingDialect _dialect = new();
