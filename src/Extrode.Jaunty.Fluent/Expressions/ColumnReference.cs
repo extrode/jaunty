@@ -22,12 +22,31 @@ namespace Extrode.Jaunty.Fluent.Expressions;
 /// </para>
 /// <para>
 /// <c>string.Length</c> and the nullable <c>.Value</c> access are the nested shapes that do have a
-/// meaning; their callers unwrap to the direct inner member before arriving here, so the guard
-/// never sees them.
+/// meaning. Callers unwrap them to the direct inner member before arriving here, so the guard
+/// never sees them: <c>.Value</c> through <see cref="UnwrapNullableValue"/> in the WHERE, JOIN and
+/// EXISTS predicate visitors and through its own check in <c>PropertyExtractor.GetMemberInfo</c>,
+/// <c>string.Length</c> in the WHERE visitor.
 /// </para>
 /// </remarks>
 internal static class ColumnReference
 {
+    /// <summary>
+    /// Returns the receiver of a nullable <c>.Value</c> read (<c>p.CategoryId.Value</c> becomes
+    /// <c>p.CategoryId</c>), and <paramref name="member"/> unchanged otherwise.
+    /// </summary>
+    /// <remarks>
+    /// In SQL a nullable column and its value are the same operand, so <c>.Value</c> names the column
+    /// it reads. Without the unwrap a predicate rejected the shape as "a member of a column" while
+    /// <c>OrderBy</c>, join keys and INSERT lists, which go through <c>PropertyExtractor</c>, accepted it.
+    /// </remarks>
+    public static MemberExpression UnwrapNullableValue(MemberExpression member) =>
+        member.Member.Name == "Value"
+        && member.Expression is MemberExpression receiver
+        // AOT-SAFE: Nullable.GetUnderlyingType only inspects the generic arguments of a type the expression tree already holds; nothing is created or invoked.
+        && Nullable.GetUnderlyingType(receiver.Type) is not null
+            ? receiver
+            : member;
+
     /// <summary>
     /// Throws unless <paramref name="member"/> reads a member directly off the lambda parameter.
     /// </summary>

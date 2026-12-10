@@ -161,8 +161,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
     /// </remarks>
     private TResult ExecutePartial<TResult>(string sql, CommandOptions options, Func<IDataReader, TResult> read)
     {
+        object describedParameters = DescribeParameters();
         return CommandObservation.Execute(
-            sql, DescribeParameters(), _connection, FluentCommandOptions.Describe(options), Body);
+            sql, describedParameters, _connection, FluentCommandOptions.Describe(options), Body);
 
         TResult Body()
         {
@@ -171,7 +172,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             FluentCommandOptions.Apply(command, _connection, options);
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = _connection.State == ConnectionState.Closed;
             if (wasClosed)

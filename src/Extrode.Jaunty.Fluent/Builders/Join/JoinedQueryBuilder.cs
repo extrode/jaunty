@@ -383,8 +383,8 @@ internal sealed partial class JoinedQueryBuilder<TFrom, TJoin> : IJoinedQuery<TF
     /// <summary>
     /// Registers the value parameters bound by a two-table <c>On(predicate)</c> join expression.
     /// Nothing else in the query has bound a name yet at this point - the ON is what creates the
-    /// joined builder - so the visitor's own names are taken as minted, and the query-wide sequence
-    /// is advanced past them so a later <see cref="AddWhereExpression"/> sees them as taken.
+    /// joined builder - so the visitor's own names are taken as minted. A later
+    /// <see cref="RegisterExpressionParameters"/> finds them taken and suffixes any name that collides.
     /// </summary>
     internal void AddOnParameters(List<(string Name, object? Value)> parameters)
     {

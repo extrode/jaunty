@@ -146,12 +146,30 @@ public class ExecuteBatchCollectionExpansionTests
         Assert.Equal(2, connection.PrepareCount);
     }
 
+#if NET8_0_OR_GREATER
+    [Fact]
+    public async Task ExecuteBatchAsync_PreparesAsynchronously()
+    {
+        using SqliteConnection sqlite = CreateSqlite();
+        using var connection = new PrepareCountingConnection(sqlite);
+
+        await connection.ExecuteBatchAsync("DELETE FROM batch_expand WHERE id = @Id", new object[]
+        {
+            new { Id = 1 },
+            new { Id = 2 }
+        });
+
+        Assert.Equal(0, connection.PrepareCount);
+        Assert.Equal(1, connection.PrepareAsyncCount);
+    }
+#endif
+
     /// <summary>
     /// Delegates to a real SQLite connection and counts <c>Prepare()</c> calls on the commands it
     /// hands out. <c>InnerConnection</c> is public because that is one of the property names
     /// <c>SqlDialectFactory</c> unwraps decorators by, so the dialect still resolves to SQLite.
     /// </summary>
-    private sealed class PrepareCountingConnection : DbConnection
+    internal sealed class PrepareCountingConnection : DbConnection
     {
         private readonly SqliteConnection _inner;
 
@@ -160,6 +178,8 @@ public class ExecuteBatchCollectionExpansionTests
         public IDbConnection InnerConnection => _inner;
 
         public int PrepareCount { get; private set; }
+
+        public int PrepareAsyncCount { get; private set; }
 
 #pragma warning disable CS8765
         public override string ConnectionString
@@ -254,6 +274,14 @@ public class ExecuteBatchCollectionExpansionTests
                 _owner.PrepareCount++;
                 _inner.Prepare();
             }
+
+#if NET8_0_OR_GREATER
+            public override Task PrepareAsync(CancellationToken cancellationToken = default)
+            {
+                _owner.PrepareAsyncCount++;
+                return _inner.PrepareAsync(cancellationToken);
+            }
+#endif
 
             protected override DbParameter CreateDbParameter() => _inner.CreateParameter();
 

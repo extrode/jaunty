@@ -56,6 +56,9 @@ public static partial class Jaunty
     /// }
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     /// <seealso cref="QueryAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryPartial{T}(IDbConnection, string)"/>
     public static ValueTask<List<T>> QueryPartialAsync<T>(this IDbConnection connection, string sql, CancellationToken cancellationToken = default) where T : new()
@@ -124,6 +127,9 @@ public static partial class Jaunty
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     /// <seealso cref="QueryPartialAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryAsync{T}(IDbConnection, string, object, CancellationToken)"/>
     public static ValueTask<List<T>> QueryPartialAsync<T>(this IDbConnection connection, string sql, object parameters, CancellationToken cancellationToken = default) where T : new()
@@ -184,6 +190,9 @@ public static partial class Jaunty
     ///     CommandOptions&lt;Product&gt;.WithTimeout(30));
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// </exception>
     /// <seealso cref="CommandOptions{T}"/>
     /// <seealso cref="QueryPartialAsync{T}(IDbConnection, string, CancellationToken)"/>
     public static ValueTask<List<T>> QueryPartialAsync<T>(this IDbConnection connection, string sql, CommandOptions<T> options, CancellationToken cancellationToken = default) where T : new()
@@ -238,6 +247,9 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the connection is not a <see cref="DbConnection"/>.
     /// </exception>
     /// <seealso cref="QueryPartialAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="CommandOptions{T}"/>

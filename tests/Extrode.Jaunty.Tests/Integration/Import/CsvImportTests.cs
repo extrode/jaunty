@@ -362,7 +362,7 @@ public class CsvImportTests : IClassFixture<DialectFixture>
                 "CountCsvRows", BindingFlags.NonPublic | BindingFlags.Static)!;
 
             var ex = Assert.Throws<TargetInvocationException>(() =>
-                method.Invoke(null, [path, false, '"', strictUtf8]));
+                method.Invoke(null, [path, false, ',', '"', strictUtf8]));
             Assert.IsType<DecoderFallbackException>(ex.InnerException);
         }
         finally
@@ -1992,6 +1992,65 @@ public class CsvImportTests : IClassFixture<DialectFixture>
             using var cmd = connection.CreateCommand();
             cmd.CommandText = "SELECT Name FROM csv_import_test WHERE City = 'NYC'";
             Assert.Equal("Alice\nSmith", cmd.ExecuteScalar());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ImportCsv_QuoteInsideAnUnquotedField_DoesNotMergeTheNextRow()
+    {
+        using var connection = new SQLiteConnection("Data Source=:memory:");
+        connection.Open();
+        CreateTable(connection, DialectProvider.SystemSqlite);
+
+        var csv =
+            "Name,Age,City,Email\n" +
+            "5\" pipe,30,NYC,a@example.com\n" +
+            "Bob,25,LA,bob@example.com\n";
+        var path = WriteTempCsv(csv);
+        try
+        {
+            long rows = connection.ImportCsv(TableName, path);
+
+            Assert.Equal(2L, rows);
+            Assert.Equal(2L, GetRowCount(connection, DialectProvider.SystemSqlite));
+
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT Name FROM csv_import_test WHERE City = 'NYC'";
+            Assert.Equal("5\" pipe", cmd.ExecuteScalar());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    public void ImportCsv_QuotedFieldWithEmbeddedCarriageReturn_IsStoredVerbatim(string lineBreak)
+    {
+        using var connection = new SQLiteConnection("Data Source=:memory:");
+        connection.Open();
+        CreateTable(connection, DialectProvider.SystemSqlite);
+
+        var csv =
+            "Name,Age,City,Email\n" +
+            "\"Alice" + lineBreak + "Smith\",30,NYC,alice@example.com\n" +
+            "Bob,25,LA,bob@example.com\n";
+        var path = WriteTempCsv(csv);
+        try
+        {
+            long rows = connection.ImportCsv(TableName, path);
+
+            Assert.Equal(2L, rows);
+
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT Name FROM csv_import_test WHERE City = 'NYC'";
+            Assert.Equal("Alice" + lineBreak + "Smith", cmd.ExecuteScalar());
         }
         finally
         {

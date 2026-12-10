@@ -100,19 +100,7 @@ internal sealed class ExistsExpressionVisitor<TOuter, TSubquery> : ExpressionVis
     }
 
     private string GetParameterName(string baseName)
-    {
-        var prefix = _dialect.ParameterPrefix;
-        if (_parameterCounts.TryGetValue(baseName, out int count))
-        {
-            _parameterCounts[baseName] = count + 1;
-            return $"{prefix}{baseName}{count + 1}";
-        }
-        else
-        {
-            _parameterCounts[baseName] = 1;
-            return $"{prefix}{baseName}";
-        }
-    }
+        => ParameterNameAllocator.Next(_parameterCounts, _dialect.ParameterPrefix, baseName);
 
     protected override Expression VisitBinary(BinaryExpression node)
     {
@@ -352,8 +340,10 @@ internal sealed class ExistsExpressionVisitor<TOuter, TSubquery> : ExpressionVis
             && unary.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked)
             expression = unary.Operand;
 
-        if (expression is MemberExpression member)
+        if (expression is MemberExpression outer)
         {
+            MemberExpression member = ColumnReference.UnwrapNullableValue(outer);
+
             // Check if it's a member access on the outer parameter
             ParameterExpression? root = GetRootParameter(member);
             if (root == _outerParam || root == _subqueryParam)

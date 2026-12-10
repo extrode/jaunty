@@ -176,6 +176,19 @@ public class CsvImportPostgreSqlStdinTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportCsvAsync_CancelledWhileStreaming_CancelsTheCopy()
+    {
+        string path = WriteFile("cancel.csv", EmbeddedLf);
+        using var cts = new CancellationTokenSource();
+        using var connection = new NpgsqlConnection { OnOpenCopy = cts.Cancel };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await connection.ImportCsvAsync("notes", path, cancellationToken: cts.Token));
+
+        Assert.True(connection.LastWriter!.Cancelled);
+    }
+
+    [Fact]
     public async Task ImportCsvAsync_AsyncDisposableWriter_CompletesTheCopyAsynchronously()
     {
         string path = WriteFile("async-complete.csv", EmbeddedLf);
@@ -234,10 +247,13 @@ public class CsvImportPostgreSqlStdinTests : IDisposable
         public bool CancelThrows { get; set; }
         public bool AsyncDisposableWriter { get; set; }
 
+        public Action? OnOpenCopy { get; set; }
+
         public ICopyImportWriter OpenCopy(string copyCommand)
         {
             CopyCommand = copyCommand;
             LastWriter = new CopyWriter(CancelThrows);
+            OnOpenCopy?.Invoke();
             return AsyncDisposableWriter
                 ? new AsyncFakeCopyImportWriter(LastWriter)
                 : new FakeCopyImportWriter(LastWriter);

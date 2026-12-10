@@ -231,8 +231,10 @@ public interface ISqlDialect
     // ==========================================
 
     /// <summary>
-    /// Generates SQL for string length function.
-    /// SQL Server uses LEN, others use LENGTH.
+    /// Generates SQL for a string length function that counts characters, not bytes, including
+    /// trailing spaces. SQL Server emits <c>LEN(REPLACE(x, ' ', '.'))</c> because LEN ignores
+    /// trailing spaces; MySQL emits <c>CHAR_LENGTH(x)</c> because LENGTH counts bytes there;
+    /// PostgreSQL and SQLite emit <c>LENGTH(x)</c>.
     /// </summary>
     /// <param name="expression">The SQL expression for the string.</param>
     /// <returns>Dialect-specific length SQL expression.</returns>

@@ -13,8 +13,9 @@ public sealed partial class DuckDb
     /// <returns>A list of tuples containing mapped entities.</returns>
     /// <remarks>
     /// <para>
-    /// This method uses <strong>strict mapping mode</strong>. All public writable properties on both
-    /// <typeparamref name="T1"/> and <typeparamref name="T2"/> must have matching columns in the result set.
+    /// Both <typeparamref name="T1"/> and <typeparamref name="T2"/> are mapped in
+    /// <strong>projection mode</strong>, as all multi-entity mapping is: a property with no matching
+    /// column in the result set keeps its default value rather than causing an error.
     /// </para>
     /// <para>
     /// Columns are matched to entity properties using case-insensitive name matching.

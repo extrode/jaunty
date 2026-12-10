@@ -49,9 +49,21 @@ internal static class ParameterBinder
         {
             Metadata = metadata;
 
+            // AUD-R41 F39: an anonymous type can hold both Id and ID. Overwriting here bound @Id to
+            // whichever came last; the dictionary form rejects the same input
+            // (BuildCaseInsensitiveIndex), so this does too.
             var lookup = new Dictionary<string, ParameterMetadata>(metadata.Length, CommonConstants.OrdinalIgnoreCase);
             for (int i = 0; i < metadata.Length; i++)
+            {
+                if (lookup.ContainsKey(metadata[i].Name))
+                {
+                    throw new ArgumentException(
+                        $"Parameters object has properties differing only in case ('{metadata[i].Name}'). Parameter names are matched case-insensitively, so this is ambiguous; use one spelling.",
+                        "parameters");
+                }
+
                 lookup[metadata[i].Name] = metadata[i];
+            }
 
             Lookup = lookup;
             HasCollectionTypedProperty = ComputeHasCollectionTypedProperty(metadata);

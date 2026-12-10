@@ -9,7 +9,31 @@ default lives in `src/Directory.Build.props`.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- A parameters object whose property names differ only in case (`new { Id = 1, ID = 2 }`) throws `ArgumentException`; the later value used to be bound silently.
+- A NULL column read through a type handler into a non-nullable value-type property throws "Cannot assign NULL to non-nullable property" on the source-generated path, as reflection already did, instead of storing `default`.
+- Fluent: a `Take` smaller than the terminal's own is honoured, so `Take(1).SelectSingle()` reads one row and `Take(0)` returns nothing.
+- Fluent: `Contains` over a list holding `null` matches NULL rows (`col IN (...) OR col IS NULL`); the DuckDB translator does the same.
+- Fluent: enum constants in projections and `GROUP BY` render as their number, not the bare member name.
+- Fluent: the hidden paged write members on `IPagedClause`/`IPagedWhereClause` throw `InvalidOperationException`, the same as the runtime guard, instead of `NotSupportedException`.
+- Fluent: `IJoinedQuery3` and `IJoinedQuery4` gain the typed `Select*`/`SelectPartial*` terminals of the two-table query; external implementations of those interfaces no longer compile.
+- `SqlDialectFactory.RegisterDialect` with the instance already registered under that name does nothing, so it no longer clears derived caches.
+- SQL Server and PostgreSQL bulk copy accept a wrapped provider connection (profilers, decorators) where they threw `ArgumentException`.
+- DuckDB: `Save<T>(WriteBackMode.Overwrite)` on a remote source throws `InvalidOperationException`; `Save<T>(string)` and `Export<T>(string)` pass a remote output URL to `COPY TO` unchanged.
+- In-memory SQLite CSV import keeps CRLF and CR inside quoted fields, and a quote inside an unquoted field no longer merges rows.
+- The `SpParameters` async stored-procedure overloads reject a non-`DbConnection` when called, before any interceptor or logger runs.
+
 ### Fixed
+
+- Sensitive-parameter masking catches numbered names (`Password1`, `ApiKey1`) and prefixed configured names (`@Pin`).
+- MySQL bulk copy no longer carries values between rows through its reused buffers, and prepares the reused command once.
+- A dialect or multi-entity mapper resolved while the configuration was being invalidated is no longer cached under the new generation.
+- `FlatFileImporter.OpenAsync` rejects two sources with the same table name; DuckDB `Update`/`Delete` translate the predicate before promoting a view.
+- Fluent: parameter names no longer collide between WHERE and EXISTS visitors; `x.Value` on a nullable column names the column in WHERE, JOIN and EXISTS; SQL Server set operations paged without `ORDER BY` no longer fail with Msg 104; arity-3/4 `SelectAll` and `Insert` describe their parameters once for interceptor and logger.
+- Async batch and bulk paths call `PrepareAsync` on net8.0+; a diagnostic subscriber that throws on "executing" no longer stops the command; an out-of-range `TimeSpan` read into `TimeOnly` names the valid range.
+- Scaffolding: the duplicate-class-name error gives advice that can resolve it.
+- XML docs and API reference examples corrected across `Query*`, `BulkInsert*`, `Insert*`, `TypeHandler`, `ISqlDialect.GenerateLength` and configuration.
 
 - Native bulk copy applied no `ITypeHandler` or `EnumStorage` once a batch passed the native threshold; values now convert as they do on the multi-row path.
 - Fluent `Join` aliases are validated like the `FROM` alias.

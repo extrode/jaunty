@@ -783,7 +783,7 @@ public interface IQueryTerminal<T> where T : new()
     ///   .ToSql(p =&gt; new {
     ///       p.ProductName,
     ///       p.UnitPrice,
-    ///       RowNum = Sql.RowNumber().PartitionBy(p.CategoryId).OrderBy(p.UnitPrice)
+    ///       RowNum = Sql.RowNumber&lt;Product&gt;().PartitionBy(p =&gt; p.CategoryId).OrderBy(p =&gt; p.UnitPrice)
     ///   });
     /// // SQL: SELECT product_name, unit_price, ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY unit_price) AS RowNum FROM products
     /// </code>

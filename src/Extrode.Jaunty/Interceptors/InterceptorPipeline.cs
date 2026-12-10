@@ -113,8 +113,15 @@ public sealed class InterceptorPipeline
 
         var context = new CommandContext(commandText, parameters, connection, commandType);
 
-        // Emit diagnostic event
-        _diagnosticListener?.WriteCommandExecuting(context);
+        // AUD-R41 F38: guarded like the executed and failed emits (AUD-R38-054). Only an interceptor
+        // may stop a command from running; a throwing diagnostic subscriber must not.
+        try
+        {
+            _diagnosticListener?.WriteCommandExecuting(context);
+        }
+        catch
+        {
+        }
 
         for (int i = 0; i < _interceptors.Length; i++)
         {
@@ -361,8 +368,15 @@ public sealed class InterceptorPipeline
 
         var context = new CommandContext(commandText, parameters, connection, commandType);
 
-        // Emit diagnostic event
-        _diagnosticListener?.WriteCommandExecuting(context);
+        // AUD-R41 F38: guarded like the executed and failed emits (AUD-R38-054). Only an interceptor
+        // may stop a command from running; a throwing diagnostic subscriber must not.
+        try
+        {
+            _diagnosticListener?.WriteCommandExecuting(context);
+        }
+        catch
+        {
+        }
 
         for (int i = 0; i < _interceptors.Length; i++)
         {
