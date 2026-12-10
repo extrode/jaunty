@@ -103,7 +103,7 @@ public interface ISqlDialect
     /// </summary>
     /// <param name="columnName">The column name (already escaped if needed)</param>
     /// <param name="parameterName">The parameter placeholder (e.g., @p0)</param>
-    /// <param name="escapeChar">The escape character for LIKE wildcards (typically '[')</param>
+    /// <param name="escapeChar">The escape character for LIKE wildcards. The built-in caller always passes a backslash (<c>\</c>), and the built-in LIKE-based pattern formatters (<see cref="FormatContainsPattern"/> and its siblings) escape <c>%</c>, <c>_</c> and the backslash itself with a backslash, so an implementation should emit <c>ESCAPE</c> with this value rather than assume <c>[</c>.</param>
     /// <returns>SQL LIKE expression with case-sensitive comparison</returns>
     string GenerateCaseSensitiveLike(string columnName, string parameterName, string escapeChar);
 
@@ -113,7 +113,7 @@ public interface ISqlDialect
     /// </summary>
     /// <param name="columnName">The column name (already escaped if needed)</param>
     /// <param name="parameterName">The parameter placeholder (e.g., @p0)</param>
-    /// <param name="escapeChar">The escape character for LIKE wildcards (typically '[')</param>
+    /// <param name="escapeChar">The escape character for LIKE wildcards. The built-in caller always passes a backslash (<c>\</c>), and the built-in LIKE-based pattern formatters (<see cref="FormatContainsPattern"/> and its siblings) escape <c>%</c>, <c>_</c> and the backslash itself with a backslash, so an implementation should emit <c>ESCAPE</c> with this value rather than assume <c>[</c>.</param>
     /// <returns>SQL LIKE expression with case-insensitive comparison</returns>
     string GenerateCaseInsensitiveLike(string columnName, string parameterName, string escapeChar);
 

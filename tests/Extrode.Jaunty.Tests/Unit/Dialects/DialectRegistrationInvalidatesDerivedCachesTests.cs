@@ -4,6 +4,7 @@ using Extrode.Jaunty.Attributes;
 using Extrode.Jaunty.Configuration;
 using Extrode.Jaunty.Dialects;
 using Extrode.Jaunty.Interfaces;
+using Extrode.Jaunty.Internals;
 using Extrode.Jaunty.Internals.Entity;
 using Extrode.Jaunty.Internals.Write;
 
@@ -181,6 +182,51 @@ public class DialectRegistrationInvalidatesDerivedCachesTests : IDisposable
 
         Assert.Contains("<widgets>", first, StringComparison.Ordinal);
         Assert.Contains("{widgets}", second, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTypedOverload_EvictsACachedResolutionForAnotherTypeWithTheSameName()
+    {
+        using var other = new Other.FakeConnection();
+        SqlDialectFactory.RegisterDialect(nameof(FakeConnection), new QuotingDialect('<', '>'));
+        Assert.Equal("<x>", SqlDialectFactory.GetDialect(_connection).EscapeColumnName("x"));
+        Assert.Equal("<x>", SqlDialectFactory.GetDialect(other).EscapeColumnName("x"));
+
+        SqlDialectFactory.RegisterDialect<FakeConnection>(new QuotingDialect('{', '}'));
+
+        Assert.Equal("{x}", SqlDialectFactory.GetDialect(_connection).EscapeColumnName("x"));
+        Assert.Equal("{x}", SqlDialectFactory.GetDialect(other).EscapeColumnName("x"));
+    }
+
+    [Fact]
+    public void TheTypedOverload_ReRegisteringTheSameInstance_DoesNotInvalidateDerivedCaches()
+    {
+        var dialect = new QuotingDialect('<', '>');
+        SqlDialectFactory.RegisterDialect<FakeConnection>(dialect);
+        int before = ConfigurationGeneration.Current;
+
+        SqlDialectFactory.RegisterDialect<FakeConnection>(dialect);
+
+        Assert.Equal(before, ConfigurationGeneration.Current);
+    }
+
+    private static class Other
+    {
+        internal sealed class FakeConnection : IDbConnection
+        {
+            public string ConnectionString { get; set; } = string.Empty;
+            public int ConnectionTimeout => 0;
+            public string Database => string.Empty;
+            public ConnectionState State => ConnectionState.Open;
+
+            public IDbTransaction BeginTransaction() => throw new NotSupportedException();
+            public IDbTransaction BeginTransaction(IsolationLevel il) => throw new NotSupportedException();
+            public void ChangeDatabase(string databaseName) { }
+            public void Close() { }
+            public IDbCommand CreateCommand() => throw new NotSupportedException();
+            public void Dispose() { }
+            public void Open() { }
+        }
     }
 
     private sealed class QuotingDialect(char open, char close) : ISqlDialect
