@@ -380,6 +380,9 @@ session, silently so when a same-named table exists elsewhere.</p>
 <p><code>ImportCsv</code> on a file-backed SQLite database shells out to the <code>sqlite3</code> CLI, which is a separate
 process holding its own connection. It has attached nothing, so it can reach only the file it was
 given: your <code>temp</code> tables and your ATTACHed databases do not exist for it.</p>
+<p>The CLI path needs <code>sqlite3</code> 3.32.0 or later on <code>PATH</code> (for <code>.import --skip</code>), and 3.38.0 or later
+for a schema-qualified table name (<code>.import --schema</code>). An older CLI fails the import with an
+<code>InvalidOperationException</code> instead of importing nothing.</p>
 <p>Jaunty checks the target against your connection before choosing a path, and imports through
 prepared statements instead whenever the CLI would reach a different table. The check covers the
 unqualified case too, because a bare name is where the two disagree most quietly:</p>
