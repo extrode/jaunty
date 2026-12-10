@@ -559,9 +559,10 @@ public partial class JauntyGenerator
     /// </summary>
     /// <remarks>
     /// Generated code sits in its own file, so a <c>file</c>-local type is out of reach even though it
-    /// is in the same assembly; a <c>private</c> or <c>protected</c> nested type is out of reach from
-    /// a top-level class. <c>internal</c> is fine - same assembly - which is why this is not simply a
-    /// public-only check.
+    /// is in the same assembly; a <c>private</c>, <c>protected</c> or <c>private protected</c> nested
+    /// type is out of reach from a top-level class. <c>internal</c> and <c>protected internal</c> are
+    /// fine - same assembly - which is why this is not simply a public-only check (AUD-R43 F29-2:
+    /// <c>protected internal</c> was treated as unreachable and drew a false JAUNTYGEN003).
     /// </remarks>
     private static bool IsNameableFrom(ITypeSymbol type)
     {
@@ -586,7 +587,7 @@ public partial class JauntyGenerator
 
         for (INamedTypeSymbol? current = named; current is not null; current = current.ContainingType)
         {
-            if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal))
+            if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
                 return false;
 
             // AUD-R42 F21: a containing type's arguments are part of the name too; Repo<T>.Args

@@ -434,6 +434,46 @@ public class ParameterRootingEmissionTests
     }
 
     [Fact]
+    public void AProtectedInternalParametersType_IsRootedByName()
+    {
+        var result = RunGenerator(Consumer(
+            """connection.Execute("DELETE FROM t WHERE id = @Id", new Args());""",
+            "protected internal class Args { public int Id { get; set; } }"));
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id == "JAUNTYGEN003");
+        Assert.Contains(
+            "global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::RootProbe.DataAccess.Args>();",
+            result.Source,
+            StringComparison.Ordinal);
+        Assert.Empty(result.CompileErrors);
+    }
+
+    [Fact]
+    public void AnAnonymousObjectHoldingAProtectedInternalType_IsRootedByAWitness()
+    {
+        var result = RunGenerator(Consumer(
+            """connection.Execute("DELETE FROM t WHERE id = @Id", new { Id = 1, Filter = new Args() });""",
+            "protected internal class Args { public int Id { get; set; } }"));
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id == "JAUNTYGEN003");
+        Assert.Contains("default(global::RootProbe.DataAccess.Args)", result.Source, StringComparison.Ordinal);
+        Assert.Empty(result.CompileErrors);
+    }
+
+    [Theory]
+    [InlineData("private protected class Args { public int Id { get; set; } }")]
+    [InlineData("protected class Args { public int Id { get; set; } }")]
+    public void AProtectedOrPrivateProtectedParametersType_StillReportsJAUNTYGEN003(string members)
+    {
+        var result = RunGenerator(Consumer(
+            """connection.Execute("DELETE FROM t WHERE id = @Id", new Args());""",
+            members));
+
+        Assert.Single(result.Diagnostics, d => d.Id == "JAUNTYGEN003");
+        Assert.DoesNotContain("Args", result.Source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheCachedParameterSite_HoldsNoRoslynLocation()
     {
         Type site = typeof(global::Extrode.Jaunty.SourceGenerator.JauntyGenerator)

@@ -27,6 +27,7 @@ namespace Extrode.Jaunty.Generated
             global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::Consumer.Named[]>();
             global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::Consumer.Named[][]>();
             global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::Consumer.Outer.InternalNested>();
+            global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::Consumer.Outer.ProtInternalNested>();
             global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::Consumer.Outer.PubNested>();
             global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::Consumer.Outer.PubNested[]>();
             global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::Consumer.SeqArray>();
