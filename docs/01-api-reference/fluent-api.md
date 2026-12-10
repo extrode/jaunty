@@ -463,6 +463,9 @@ connection.From<Order>().Take(5).DeleteAll();                          // CS0619
 connection.From<Order>().Take(5).Where(o => o.Status == "stale").Delete();      // CS0619
 connection.From<Order>().Distinct().Take(5).Where(o => o.Status == "stale").Delete(); // CS0619
 connection.From<Order>().Take(5).Set(o => o.Status, "archived").UpdateAll();    // CS0619
+
+// The DELETE preview is refused the same way.
+connection.From<Order>().Where(o => o.Status == "stale").Take(5).ToDeleteSql(); // CS0619
 ```
 
 Each of those is a compile error that names the problem and the fix. One route gets past the

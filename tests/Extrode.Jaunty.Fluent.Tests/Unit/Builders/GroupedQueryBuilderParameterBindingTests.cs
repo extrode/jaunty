@@ -52,4 +52,24 @@ public class GroupedQueryBuilderParameterBindingTests : IClassFixture<FluentData
         var bound = (IDbDataParameter)command.Parameters[0]!;
         Assert.Equal(expectedParamName, bound.ParameterName);
     }
+
+    [Fact]
+    public void Having_NegatedAggregateSelector_IsRejectedInsteadOfDroppingTheNegation()
+    {
+        Assert.Throws<NotSupportedException>(() => _fixture.Connection.From<Product>()
+            .GroupBy(p => p.CategoryId)
+            .Having(g => g.Sum(x => -x.UnitPrice) > 100));
+    }
+
+    [Fact]
+    public void Having_ConvertedAggregateSelector_StillTranslates()
+    {
+        string sql = _fixture.Connection.From<Product>()
+            .GroupBy(p => p.CategoryId)
+            .Having(g => g.Sum(x => (decimal?)x.UnitsInStock) > 100)
+            .ToSql(g => new { CategoryId = g.Key });
+
+        Assert.Contains("SUM(", sql);
+        Assert.Contains("units_in_stock", sql);
+    }
 }
