@@ -51,8 +51,9 @@ internal static class MetadataCache<T>
     /// </summary>
     /// <remarks>
     /// AUD-R35-022. Exists so a caller rebinding a setter to a different ordinal can ask the same
-    /// question <c>BuildSetters</c> asked, rather than re-deriving one of the three names it
-    /// matches on. See <c>MultiEntityMapperCore.FindNextUnclaimedOrdinal</c>.
+    /// question <c>BuildSetters</c> asked, rather than re-deriving the lookup it matches on: one
+    /// index holding each resolved column name plus the property-name fallback aliases. See
+    /// <c>MultiEntityMapperCore.FindNextUnclaimedOrdinal</c>.
     /// </remarks>
     /// <param name="columnName">The reader column name to test.</param>
     /// <param name="context">The property context the setter carries.</param>
@@ -371,9 +372,10 @@ internal static class MetadataCache<T>
 
         // TypeHandlerRegistry is process-wide state: JauntyConfig.Configure fills it at startup, and
         // Reset() and Extrode.Jaunty's own tests change it later.
-        // This setter is compiled once inside T's static constructor and reused for the lifetime of
-        // the process, so the handler must be re-resolved on every call rather than captured once -
-        // otherwise a handler registered/changed after T's first read would silently never apply.
+        // This setter is compiled when a Snapshot is built and reused for every read until the
+        // configuration generation moves, so the handler must be re-resolved on every call rather
+        // than captured once - otherwise a handler registered or changed without moving the
+        // generation would silently never apply.
         return (target, record, index) =>
         {
             if (TypeHandlerRegistry.HasHandlers && TypeHandlerRegistry.TryGetHandler(underlyingType, out ITypeHandler? handler) && handler is not null)
