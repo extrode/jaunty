@@ -23,6 +23,17 @@ default lives in `src/Directory.Build.props`.
 - DuckDB: `Save<T>(WriteBackMode.Overwrite)` on a remote source throws `InvalidOperationException`; `Save<T>(string)` and `Export<T>(string)` pass a remote output URL to `COPY TO` unchanged.
 - In-memory SQLite CSV import keeps CRLF and CR inside quoted fields, and a quote inside an unquoted field no longer merges rows.
 - The `SpParameters` async stored-procedure overloads reject a non-`DbConnection` when called, before any interceptor or logger runs.
+- MySQL case-insensitive `Contains`/`StartsWith`/`EndsWith` compare `LOWER(col) LIKE LOWER(@p)`, so they fold case on `_bin` and case-sensitive collations too; such a LIKE can no longer use an index on the column.
+- `BulkInsertIgnoreConstraints[Async]` on PostgreSQL and MySQL no longer switch to native bulk copy at `MinimumRowsForNativeBulkCopy`: native copy skipped the foreign-key bypass, so large batches were checked while small ones were not.
+- `RegisterDialect<TConnection>` evicts cached resolutions for every connection type with the same `Type.Name`, as the string overload does, and does nothing when the same instance is already registered.
+- A parameter placeholder may contain non-ASCII letters, as SQL identifiers may: `@prixé` is one name, so SQL where such a letter directly follows a placeholder parses differently.
+- Fluent: `ToDeleteSql()` after `Take`/`Skip` is a compile error (CS0619), like the paged `Delete` terminals.
+- Fluent: `Having` over an aggregate whose selector is negated or otherwise wrapped (`g.Sum(x => -x.Price)`) throws `NotSupportedException` instead of dropping the operator.
+- Fluent: a bool literal compared with a computed expression in `Where` binds as a parameter instead of emitting `1 = 1`/`1 = 0`.
+- DuckDB: `Save`/`Export` (sync and async) reject output schemes outside the allowlist with `ArgumentException` (`outputPath`).
+- DuckDB: registering a source again for the same entity and table drops the earlier promoted copy, so unsaved changes to it are discarded and the new file is read.
+- Reflection extension: an exception thrown by a configured resolver or mapper surfaces as itself, not wrapped in `TargetInvocationException`.
+- Scaffolding: a column whose name differs from its property only in case gets `[Column("...")]`; SQLite foreign-key names come from the constraint id, so a composite key's columns share one name.
 
 ### Fixed
 
@@ -51,6 +62,13 @@ default lives in `src/Directory.Build.props`.
 - `GetRequired`/`GetRequiredAsync` throw for a missing struct entity (`IMapped<T>`) instead of returning an all-default value.
 - MySQL bulk-copy dialect wrapper keeps the fractional `AVG`; setter-only properties are skipped by the metadata builder; the `System.Data.SqlClient` fallback names its own assembly.
 - Source generator escapes keyword-named properties in the parameter-rooting witness.
+- Sensitive-parameter masking in the default `WholeWord` mode masks single-case spellings of seeded multi-word names (`@apikey`, `APIKEY`, `:privatekey`), which only `Exact` mode masked.
+- SQL Server bulk copy looks through wrapped transactions to the `SqlTransaction` underneath.
+- `UpsertAsync` in its own transaction no longer reports a committed write as cancelled when the token fires after the statement ran.
+- DuckDB: `Contains` with `EqualityComparer<T>.Default` of a non-string `T` translates instead of throwing; remote write-back loads its extension explicitly.
+- Fluent: struct entities in two- to four-table `SelectAll` keep their column values; `GroupBy` after `From<T>(alias)` declares the alias, so a correlated `WhereExists` stays bound; netstandard2.0 async joined selects close the connection off the calling thread.
+- Source generator: an `IDataReader?`-annotated hand-written overload matches the generated signature; a parameter type nested in an open generic type is reported (JAUNTYGEN003) instead of rooted.
+- XML docs: `Sql.Length`, `ISqlDialect` escape character, `CommandContext.Parameters` masking default, `JauntyConfig.Configure` handler equality, `FlatFileOptions.AddXxx` table-name order, `MultiEntityMapperCore` remarks.
 
 ## [1.0.0-rc.5] - 2026-10-30
 
