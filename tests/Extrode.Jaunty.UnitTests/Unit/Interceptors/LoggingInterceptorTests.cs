@@ -509,6 +509,72 @@ public class LoggingInterceptorTests
         Assert.Contains("Database connection failed", logs[0].Message);
     }
 
+    [Fact]
+    public async Task OnCommandFailedAsync_LogParametersOff_WithholdsMessageAndException()
+    {
+        var provider = CreateTestProvider();
+        var config = new LoggingConfiguration { LogParameters = false };
+        var interceptor = new LoggingInterceptor(CreateLogger(provider), config);
+        var exception = new DataException("The duplicate key value is (alice@example.com).");
+        var context = new CommandContext(
+            "INSERT INTO Users (Email) VALUES (@Email)",
+            new { Email = "alice@example.com" },
+            CreateMockConnection(),
+            CommandType.Text,
+            TimeSpan.FromMilliseconds(10),
+            exception);
+
+        await interceptor.OnCommandFailedAsync(context, exception, CancellationToken.None);
+
+        var entry = Assert.Single(provider.Logs);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.DoesNotContain("alice@example.com", entry.Message);
+        Assert.Contains(typeof(DataException).FullName!, entry.Message);
+        Assert.Null(entry.Exception);
+    }
+
+    [Fact]
+    public void OnCommandFailed_SensitiveParameterBound_WithholdsMessageAndException()
+    {
+        var provider = CreateTestProvider();
+        var interceptor = new LoggingInterceptor(CreateLogger(provider), new LoggingConfiguration());
+        var exception = new DataException("The duplicate key value is (s3cr3t).");
+        var context = new CommandContext(
+            "INSERT INTO Users (Name, ApiKey) VALUES (@Name, @ApiKey)",
+            new Dictionary<string, object?> { ["Name"] = "alice", ["ApiKey"] = "s3cr3t" },
+            CreateMockConnection(),
+            CommandType.Text,
+            TimeSpan.FromMilliseconds(10),
+            exception);
+
+        interceptor.OnCommandFailed(context, exception);
+
+        var entry = Assert.Single(provider.Logs);
+        Assert.DoesNotContain("s3cr3t", entry.Message);
+        Assert.Null(entry.Exception);
+    }
+
+    [Fact]
+    public async Task OnCommandFailedAsync_NoSensitiveParameter_LogsMessageAndException()
+    {
+        var provider = CreateTestProvider();
+        var interceptor = new LoggingInterceptor(CreateLogger(provider), new LoggingConfiguration { LogExecutionTime = false });
+        var exception = new DataException("The duplicate key value is (alice).");
+        var context = new CommandContext(
+            "INSERT INTO Users (Name) VALUES (@Name)",
+            new { Name = "alice" },
+            CreateMockConnection(),
+            CommandType.Text,
+            TimeSpan.FromMilliseconds(10),
+            exception);
+
+        await interceptor.OnCommandFailedAsync(context, exception, CancellationToken.None);
+
+        var entry = Assert.Single(provider.Logs);
+        Assert.Contains("The duplicate key value is (alice).", entry.Message);
+        Assert.Same(exception, entry.Exception);
+    }
+
     #endregion
 
     #region CommandType Tests

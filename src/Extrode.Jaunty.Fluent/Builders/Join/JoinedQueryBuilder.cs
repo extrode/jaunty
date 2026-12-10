@@ -487,16 +487,7 @@ internal sealed partial class JoinedQueryBuilder<TFrom, TJoin> : IJoinedQuery<TF
     /// casting in the generated SQL; both are round-27 work, recorded under AUD-R26-050.
     /// </para>
     /// </remarks>
-    internal void BindParameters(IDbCommand command)
-    {
-        foreach ((string name, object? value) in _parameters.GetAll())
-        {
-            IDbDataParameter param = command.CreateParameter();
-            param.ParameterName = name;
-            param.Value = DecimalParameterBinding.Normalize(_dialect, value) ?? DBNull.Value;
-            command.Parameters.Add(param);
-        }
-    }
+    internal void BindParameters(IDbCommand command) => _parameters.BindTo(command, _dialect);
 
     /// <remarks>
     /// AUD-R38-088: reads the pre-escaped names from <see cref="CachedDialectMetadata"/> rather than

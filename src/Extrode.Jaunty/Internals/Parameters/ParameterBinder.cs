@@ -1210,12 +1210,18 @@ internal static class ParameterBinder
         // fast on a dictionary key the SQL never references, instead of silently ignoring it.
         //
         // AUD-R26, secondary: `bound` is OrdinalIgnoreCase while the keys come from the caller's
-        // dictionary, so a genuinely unused differently-cased duplicate ("Id" bound, "ID" unused)
-        // was silently accepted while an unused key of any other spelling threw. It is no longer
-        // reachable - BuildCaseInsensitiveIndex rejects the duplicate outright, because with
-        // case-insensitive matching there is no answer to which of the two the caller meant.
+        // dictionary, so a differently-cased duplicate ("Id" bound, "ID" unused) passes the
+        // bound.Contains check below. BuildCaseInsensitiveIndex rejects the duplicate outright,
+        // because with case-insensitive matching there is no answer to which of the two the caller
+        // meant.
+        //
+        // AUD-R43 F38-1: the index is built only when a lookup misses, so when every placeholder
+        // hit exactly ("Id" against @Id) the duplicate was never seen and "ID" was dropped in
+        // silence. A count mismatch is the only way that state shows, so build the index here.
         if (dictParams.Count != bound.Count)
         {
+            caseInsensitive ??= BuildCaseInsensitiveIndex(dictParams);
+
             List<string>? unused = null;
             foreach (string key in dictParams.Keys)
             {

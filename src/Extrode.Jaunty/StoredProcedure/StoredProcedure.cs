@@ -50,6 +50,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedure<T>(connection, procedureName, (object?)null, default(CommandOptions<T>));
@@ -97,6 +98,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedure<T>(connection, procedureName, parameters, default);
@@ -168,6 +170,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         var spOptions = new CommandOptions<T>(options.Mapper, options.Transaction, options.CommandTimeout, CommandType.StoredProcedure, options.ExpectedRowCount);
@@ -212,6 +215,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureFirst<T>(connection, procedureName, (object?)null, default(CommandOptions<T>));
@@ -252,6 +256,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureFirst<T>(connection, procedureName, parameters, default);
@@ -319,6 +324,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         var spOptions = new CommandOptions<T>(options.Mapper, options.Transaction, options.CommandTimeout, CommandType.StoredProcedure, options.ExpectedRowCount);
@@ -367,6 +373,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureFirstOrDefault<T>(connection, procedureName, (object?)null, default(CommandOptions<T>));
@@ -410,6 +417,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureFirstOrDefault<T>(connection, procedureName, parameters, default);
@@ -474,6 +482,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         var spOptions = new CommandOptions<T>(options.Mapper, options.Transaction, options.CommandTimeout, CommandType.StoredProcedure, options.ExpectedRowCount);
@@ -517,6 +526,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureScalar<T>(connection, procedureName, (object?)null, default);
@@ -554,6 +564,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureScalar<T>(connection, procedureName, parameters, default);
@@ -617,6 +628,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         var spOptions = new CommandOptions<T>(options.Mapper, options.Transaction, options.CommandTimeout, CommandType.StoredProcedure, options.ExpectedRowCount);
@@ -655,6 +667,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureNonQuery(connection, procedureName, (object?)null, default(CommandOptions));
@@ -692,6 +705,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteStoredProcedureNonQuery(connection, procedureName, parameters, default);
@@ -754,6 +768,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         return ExecuteNonQueryCore(connection, procedureName, parameters, options, CommandType.StoredProcedure);

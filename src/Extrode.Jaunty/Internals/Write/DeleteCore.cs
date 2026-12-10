@@ -488,7 +488,7 @@ public static partial class Jaunty
     {
         ColumnMetadata primaryKey = cached.Metadata.PrimaryKeys[0];
         IDbDataParameter param = command.CreateParameter();
-        param.ParameterName = "@" + primaryKey.ColumnName;
+        param.ParameterName = "@" + PlaceholderName.For(primaryKey.ColumnName);
         param.Value = ParameterBinder.ApplyTypeHandlerIfNeeded(id, primaryKey.Property, primaryKey.EnumStorageOverride) ?? DBNull.Value;
         command.Parameters.Add(param);
     }
@@ -497,7 +497,7 @@ public static partial class Jaunty
     {
         ColumnMetadata primaryKey = cached.Metadata.PrimaryKeys[0];
         DbParameter param = command.CreateParameter();
-        param.ParameterName = "@" + primaryKey.ColumnName;
+        param.ParameterName = "@" + PlaceholderName.For(primaryKey.ColumnName);
         param.Value = ParameterBinder.ApplyTypeHandlerIfNeeded(id, primaryKey.Property, primaryKey.EnumStorageOverride) ?? DBNull.Value;
         command.Parameters.Add(param);
     }

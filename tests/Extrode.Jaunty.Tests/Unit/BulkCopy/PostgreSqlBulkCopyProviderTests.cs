@@ -145,6 +145,122 @@ public class PostgreSqlBulkCopyProviderTests
             PostgreSqlBulkCopyProvider.BuildCopyCommand(null, "products", Columns("name\"; DROP TABLE users; --")));
     }
 
+    public enum Priority { Low = 1, High = 2 }
+
+    [Fact]
+    public void BuildColumnTypeProbe_SelectsTheCopyColumnsWithNoRows()
+    {
+        string sql = PostgreSqlBulkCopyProvider.BuildColumnTypeProbe("Sales", "Products", Columns("ProductName", "order"));
+
+        Assert.Equal("SELECT ProductName, \"order\" FROM Sales.Products LIMIT 0", sql);
+    }
+
+    [Theory]
+    [InlineData(42, typeof(long), 42L)]
+    [InlineData(42, typeof(short), (short)42)]
+    [InlineData((short)7, typeof(int), 7)]
+    [InlineData(2.5f, typeof(double), 2.5d)]
+    public void ConvertToColumnType_NumericOfAnotherType_ConvertsToTheColumnType(object value, Type columnType, object expected)
+    {
+        object converted = PostgreSqlBulkCopyProvider.ConvertToColumnType(value, columnType);
+
+        Assert.IsType(columnType, converted);
+        Assert.Equal(expected, converted);
+    }
+
+    [Fact]
+    public void ConvertToColumnType_DoubleToNumericColumn_ConvertsToDecimal()
+    {
+        Assert.Equal(1.25m, PostgreSqlBulkCopyProvider.ConvertToColumnType(1.25d, typeof(decimal)));
+    }
+
+    [Fact]
+    public void ConvertToColumnType_EnumToSmallintColumn_ConvertsToShort()
+    {
+        object converted = PostgreSqlBulkCopyProvider.ConvertToColumnType(Priority.High, typeof(short));
+
+        Assert.Equal((short)2, Assert.IsType<short>(converted));
+    }
+
+    [Theory]
+    [InlineData(typeof(int))]
+    [InlineData(typeof(long))]
+    [InlineData(typeof(short))]
+    public void ConvertToColumnType_FractionalToIntegerColumn_ReturnsTheValueUnchanged(Type columnType)
+    {
+        Assert.Equal(2.5m, PostgreSqlBulkCopyProvider.ConvertToColumnType(2.5m, columnType));
+        Assert.Equal(2.5d, PostgreSqlBulkCopyProvider.ConvertToColumnType(2.5d, columnType));
+    }
+
+    [Fact]
+    public void ConvertToColumnType_ValueThatDoesNotFit_Throws()
+    {
+        Assert.Throws<OverflowException>(() => PostgreSqlBulkCopyProvider.ConvertToColumnType(70000, typeof(short)));
+    }
+
+    [Fact]
+    public void ConvertToColumnType_NonNumericOrUnknownColumn_ReturnsTheValueUnchanged()
+    {
+        var guid = Guid.NewGuid();
+
+        Assert.Same("abc", PostgreSqlBulkCopyProvider.ConvertToColumnType("abc", typeof(long)));
+        Assert.Equal(guid, PostgreSqlBulkCopyProvider.ConvertToColumnType(guid, typeof(string)));
+        Assert.Equal(5, PostgreSqlBulkCopyProvider.ConvertToColumnType(5, null));
+        Assert.Equal(5, PostgreSqlBulkCopyProvider.ConvertToColumnType(5, typeof(string)));
+    }
+
+    private static void CreateWideningTable(NpgsqlConnection conn, string name)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            DROP TABLE IF EXISTS "{name}";
+            CREATE TABLE "{name}" (quantity BIGINT NOT NULL, priority SMALLINT NOT NULL)
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static IDataReader WideningRows()
+    {
+        var table = new DataTable();
+        table.Columns.Add("quantity", typeof(int));
+        table.Columns.Add("priority", typeof(Priority));
+        table.Rows.Add(3, Priority.High);
+        table.Rows.Add(int.MaxValue, Priority.Low);
+        return table.CreateDataReader();
+    }
+
+    [Fact]
+    public void CopyToServer_IntAndEnumIntoBigintAndSmallint_Inserts()
+    {
+        using var conn = OpenOrSkip();
+        CreateWideningTable(conn, "bulk_pg_widen_sync");
+
+        using var reader = WideningRows();
+        int inserted = new PostgreSqlBulkCopyProvider().CopyToServer(conn, null, "bulk_pg_widen_sync", reader, new BulkCopyOptions());
+
+        Assert.Equal(2, inserted);
+        using var check = conn.CreateCommand();
+        check.CommandText = "SELECT SUM(quantity), SUM(priority) FROM \"bulk_pg_widen_sync\"";
+        using var r = check.ExecuteReader();
+        Assert.True(r.Read());
+        Assert.Equal(3L + int.MaxValue, Convert.ToInt64(r.GetValue(0)));
+        Assert.Equal(3L, Convert.ToInt64(r.GetValue(1)));
+    }
+
+    [Fact]
+    public async Task CopyToServerAsync_IntAndEnumIntoBigintAndSmallint_Inserts()
+    {
+        using var conn = OpenOrSkip();
+        CreateWideningTable(conn, "bulk_pg_widen_async");
+
+        using var reader = WideningRows();
+        int inserted = await new PostgreSqlBulkCopyProvider().CopyToServerAsync(
+            conn, null, "bulk_pg_widen_async", reader, new BulkCopyOptions(), CancellationToken.None);
+
+        Assert.Equal(2, inserted);
+        Assert.Equal(2, Count(conn, "bulk_pg_widen_async"));
+    }
+
     [Fact]
     public void CopyToServer_MixedCaseNames_ResolveToTheSameFoldedTableAsInsert()
     {

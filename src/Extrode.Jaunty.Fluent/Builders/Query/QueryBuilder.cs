@@ -2226,6 +2226,17 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
         return sb.ToString();
     }
 
+    private static ColumnMetadata? FindColumn(EntityMetadata metadata, string propertyName)
+    {
+        IReadOnlyList<ColumnMetadata> columns = metadata.Columns;
+        for (int i = 0; i < columns.Count; i++)
+        {
+            if (columns[i].PropertyName == propertyName)
+                return columns[i];
+        }
+        return null;
+    }
+
     private static string GetColumnNameFromMetadata(EntityMetadata metadata, string propertyName)
     {
         IReadOnlyList<ColumnMetadata> columns = metadata.Columns;
@@ -2436,7 +2447,7 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
         // Already dialect-escaped - see comment in BuildAggregateSql.
         string columnName = GetColumnNameFromProperty(propertyName);
         string paramName = GetUniqueParamName(propertyName);
-        _parameters.Add(paramName, value);
+        _parameters.Add(paramName, ParameterCollection.ToColumnValue(value, FindColumn(_metadata, propertyName)));
         _setColumns.Add(new SetColumn(columnName, paramName));
         return this;
     }
@@ -2477,7 +2488,7 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
             // Already dialect-escaped - see comment in BuildAggregateSql.
             string columnName = GetColumnNameFromProperty(prop.Name);
             string paramName = GetUniqueParamName(prop.Name);
-            _parameters.Add(paramName, prop.Getter(values));
+            _parameters.Add(paramName, ParameterCollection.ToColumnValue(prop.Getter(values), FindColumn(_metadata, prop.Name)));
             _setColumns.Add(new SetColumn(columnName, paramName));
         }
         return this;
@@ -2497,7 +2508,7 @@ internal sealed partial class QueryBuilder<T> : IFromClause<T>, IWhereClause<T>,
             // Already dialect-escaped - see comment in BuildAggregateSql.
             string columnName = GetColumnNameFromProperty(prop.Name);
             string paramName = GetUniqueParamName(prop.Name);
-            _parameters.Add(paramName, prop.Getter(values));
+            _parameters.Add(paramName, ParameterCollection.ToColumnValue(prop.Getter(values), FindColumn(_metadata, prop.Name)));
             _setColumns.Add(new SetColumn(columnName, paramName));
         }
         return this;

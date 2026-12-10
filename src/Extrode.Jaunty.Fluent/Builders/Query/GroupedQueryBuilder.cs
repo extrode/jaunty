@@ -374,6 +374,9 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
         if (expr is UnaryExpression convert && convert.NodeType == ExpressionType.Convert)
             expr = convert.Operand;
 
+        if (HavingExpressionHelpers.TryTranslateClosedBoolean(expr, _havingLambdaParameters, out string closedBoolean))
+            return closedBoolean;
+
         if (expr is BinaryExpression binary)
         {
             string op = GetSqlOperator(binary.NodeType);
@@ -605,15 +608,6 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
     /// it. See <see cref="IDecimalBindingDialect"/> for the measurements.
     /// </para>
     /// </remarks>
-    private void BindParameters(IDbCommand command)
-    {
-        foreach ((string name, object? value) in _parameters.GetAll())
-        {
-            IDbDataParameter p = command.CreateParameter();
-            p.ParameterName = name;
-            p.Value = DecimalParameterBinding.Normalize(_dialect, value) ?? DBNull.Value;
-            command.Parameters.Add(p);
-        }
-    }
+    private void BindParameters(IDbCommand command) => _parameters.BindTo(command, _dialect);
 
 }

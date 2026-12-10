@@ -301,14 +301,16 @@ internal static class WriteParameterCache<T> where T : new()
     /// Confirms each parameter sits at the position its column expects.
     /// </summary>
     /// <remarks>
-    /// The prefix is stripped from the <em>parameter's</em> name only, never from the column name.
-    /// <c>PrepareInsertParameters</c> and friends write <c>"@" + ColumnName</c> and some providers
-    /// normalise or drop that prefix on read-back, so the parameter side needs it removed - but the
-    /// column name arrives raw from metadata and stripping it too would mis-handle a column whose
-    /// own name begins with a sigil: <c>[Column("$type")]</c> becomes parameter <c>"@$type"</c>,
-    /// which strips to <c>"$type"</c>, while the expected side would have stripped to <c>"type"</c>
-    /// and thrown on a perfectly correct configuration. A parameter whose name the provider reports
-    /// as empty is not checkable and is left alone.
+    /// The prefix is stripped from the <em>parameter's</em> name only, and the expected side is
+    /// <c>PlaceholderName.For</c> of the column name, never the column name stripped of a prefix.
+    /// <c>PrepareInsertParameters</c> and friends write <c>"@" + PlaceholderName.For(ColumnName)</c>
+    /// and some providers normalise or drop that prefix on read-back, so the parameter side needs it
+    /// removed. The expected side must not be stripped: a column whose own name begins with a sigil,
+    /// <c>[Column("$type")]</c>, is bound as <c>"@" + PlaceholderName.For("$type")</c>, which strips
+    /// to exactly <c>PlaceholderName.For("$type")</c> (a <c>_type_</c> stem plus a hash); stripping
+    /// the column name instead would compare against <c>"type"</c> and throw on a perfectly correct
+    /// configuration. A parameter whose name the provider reports as empty is not checkable and is
+    /// left alone.
     /// </remarks>
     private static void VerifyParameterNames(IDataParameterCollection pc, string[] columnNames, string operation)
     {
@@ -321,7 +323,7 @@ internal static class WriteParameterCache<T> where T : new()
             if (actual.Length == 0)
                 continue;
 
-            if (!string.Equals(actual, columnNames[i], StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(actual, PlaceholderName.For(columnNames[i]), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(
                     $"Bulk {operation} of '{typeof(T).Name}' cannot bind values: parameter {i} is named " +
                     $"'{parameter.ParameterName}' but the entity metadata expects column '{columnNames[i]}' at that " +

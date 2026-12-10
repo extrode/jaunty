@@ -75,4 +75,28 @@ public class ParameterCollectionTests
         Assert.True(result!.ContainsKey(expectedKey));
         Assert.Equal(42, result[expectedKey]);
     }
+
+    [Fact]
+    public void CreateUniqueName_SkipsNameThatDiffersOnlyInCase()
+    {
+        var parameters = new ParameterCollection();
+        parameters.Add("@p_category_id", 1);
+        parameters.Add("@p_category_id_2", 9);
+
+        string name = parameters.CreateUniqueName("@", "P.category_id");
+
+        Assert.False(parameters.ContainsIgnoringCase(name));
+        Assert.Equal("@P_category_id_3", name);
+    }
+
+    [Fact]
+    public void CreateDerivedName_SkipsNameThatDiffersOnlyInCase()
+    {
+        var parameters = new ParameterCollection();
+        parameters.Add("@unitprice", 1);
+
+        string name = parameters.CreateDerivedName("@", "UnitPrice");
+
+        Assert.Equal("@UnitPrice_2", name);
+    }
 }

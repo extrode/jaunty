@@ -47,6 +47,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns no results or more than one result. This method uses partial/projection mapping, so properties without matching columns are left at their default value rather than throwing.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="QueryPartialSingle{T}(IDbConnection, string, object)"/>
     /// <seealso cref="QueryPartialSingleOrDefault{T}(IDbConnection, string)"/>
@@ -90,6 +91,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns no results or more than one result. This method uses partial/projection mapping, so properties without matching columns are left at their default value rather than throwing.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.
@@ -140,6 +142,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns no results or more than one result. This method uses partial/projection mapping, so properties without matching columns are left at their default value rather than throwing.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="CommandOptions{T}"/>
     /// <seealso cref="QueryPartialSingle{T}(IDbConnection, string)"/>
@@ -187,6 +190,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns no results or more than one result. This method uses partial/projection mapping, so properties without matching columns are left at their default value rather than throwing.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.

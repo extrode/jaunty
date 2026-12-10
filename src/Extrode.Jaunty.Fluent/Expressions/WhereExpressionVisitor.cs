@@ -71,8 +71,8 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
     /// <see cref="ArgumentNullException"/> in C#. Translating them to an empty pattern silently
     /// matched every row, so a null search value is rejected the same way.
     /// </summary>
-    private static string EvaluateSearchValue(MethodCallExpression node)
-        => EvaluateExpression(node.Arguments[0])?.ToString()
+    private string EvaluateSearchValue(MethodCallExpression node)
+        => EvaluateValueOperand(node.Arguments[0], node)?.ToString()
             ?? throw new ArgumentNullException("value", $"'{node.Method.Name}' was given a null search value, which string.{node.Method.Name} rejects.");
 
     private string GetParameterName(string baseName)
@@ -264,7 +264,7 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
                         }
                     case "Equals" when node.Arguments.Count >= 1:
                         {
-                            var value = EvaluateExpression(node.Arguments[0]);
+                            var value = EvaluateValueOperand(node.Arguments[0], node);
                             return HandleStringEquals(node, escapedColumn, columnName, value);
                         }
                     case "ToUpper":
@@ -278,12 +278,12 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
                         return node;
                     case "Substring":
                         {
-                            var startIndex = EvaluateExpression(node.Arguments[0]);
+                            var startIndex = EvaluateValueOperand(node.Arguments[0], node);
                             // SQL SUBSTRING is 1-based, C# is 0-based
                             var sqlStart = Convert.ToInt32(startIndex, CultureInfo.InvariantCulture) + 1;
                             if (node.Arguments.Count >= 2)
                             {
-                                var length = EvaluateExpression(node.Arguments[1]);
+                                var length = EvaluateValueOperand(node.Arguments[1], node);
                                 _sql.Append(_dialect.GenerateSubstring(
                                     escapedColumn,
                                     sqlStart.ToString(CultureInfo.InvariantCulture),
@@ -337,7 +337,7 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
             if (isSpanContains)
                 collectionExpr = UnwrapSpanConversion(collectionExpr);
 
-            var collection = EvaluateExpression(collectionExpr);
+            var collection = EvaluateValueOperand(collectionExpr, node);
             var memberExpr = (isInstanceContains ? node.Arguments[0] : node.Arguments[1]) as MemberExpression;
 
             if (memberExpr is not null && IsParameterMember(memberExpr) && collection is System.Collections.IEnumerable enumerable)
@@ -850,14 +850,14 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
         // Try left as column
         if (TryGetEscapedColumnName(node.Left, out var leftColumn, out var leftRaw))
         {
-            var rightValue = EvaluateExpression(node.Right);
+            var rightValue = EvaluateValueOperand(node.Right, node);
             return (leftColumn, leftRaw, rightValue, true);
         }
 
         // Try right as column
         if (TryGetEscapedColumnName(node.Right, out var rightColumn, out var rightRaw))
         {
-            var leftValue = EvaluateExpression(node.Left);
+            var leftValue = EvaluateValueOperand(node.Left, node);
             return (rightColumn, rightRaw, leftValue, false);
         }
 
@@ -1004,6 +1004,32 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
     // rather than rewriting every call site, so the shared implementation - including its
     // closure-member fast path - is the only place the behaviour lives.
     private static object? EvaluateExpression(Expression expression) => ExpressionEvaluator.Evaluate(expression);
+
+    /// <summary>
+    /// Evaluates the value side of <paramref name="context"/>, refusing one that still references
+    /// the lambda parameter.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R43 F18-1. These sites evaluated before any parameter check, so
+    /// <c>p.UnitPrice &gt; p.Cost * 2</c>, <c>p.Name.StartsWith(p.Prefix)</c>,
+    /// <c>p.FirstName.Equals(p.LastName)</c>, <c>p.Name.Substring(p.Offset)</c> and
+    /// <c>p.Tags.Contains("a")</c> compiled over the unbound parameter and threw the opaque
+    /// "variable 'p' ... is not defined" that AUD-R26-056 replaced elsewhere.
+    /// </remarks>
+    private object? EvaluateValueOperand(Expression operand, Expression context)
+    {
+        if (ReferencesLambdaParameter(operand))
+        {
+            throw new NotSupportedException(
+                $"Cannot translate '{context}' to SQL: '{operand}' refers to the entity but is used where " +
+                "a value is expected. Only a value that does not reference the lambda parameter can appear " +
+                "there; a direct column-to-column comparison is supported, but arithmetic over a column, a " +
+                "column as a string-method argument, and Contains on a collection-typed property are not. " +
+                "Express the condition as raw SQL instead.");
+        }
+
+        return EvaluateExpression(operand);
+    }
 
     /// <summary>
     /// Strips the <c>ReadOnlySpan&lt;T&gt;.op_Implicit</c> (or <c>Span&lt;T&gt;</c>) wrapper C# 14

@@ -6,7 +6,7 @@ namespace Extrode.Jaunty.Extensions.Reflection.Dialects;
 
 /// <summary>
 /// MySQL dialect with bulk copy support.
-/// Extends the base dialect to provide MySqlBulkLoader provider.
+/// Extends the base dialect to provide the chunked multi-row INSERT bulk copy provider.
 /// </summary>
 internal sealed class MySqlDialectWithBulkCopy : ISqlDialect, ISubstringToEndDialect, IFractionalAverageDialect, IDialectWrapper
 {

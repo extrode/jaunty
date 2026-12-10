@@ -433,6 +433,77 @@ public class ParameterRootingEmissionTests
         Assert.DoesNotContain("Hidden", result.Source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void AProtectedInternalParametersType_IsRootedByName()
+    {
+        var result = RunGenerator(Consumer(
+            """connection.Execute("DELETE FROM t WHERE id = @Id", new Args());""",
+            "protected internal class Args { public int Id { get; set; } }"));
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id == "JAUNTYGEN003");
+        Assert.Contains(
+            "global::Extrode.Jaunty.JauntyAot.PreserveParameters<global::RootProbe.DataAccess.Args>();",
+            result.Source,
+            StringComparison.Ordinal);
+        Assert.Empty(result.CompileErrors);
+    }
+
+    [Fact]
+    public void AnAnonymousObjectHoldingAProtectedInternalType_IsRootedByAWitness()
+    {
+        var result = RunGenerator(Consumer(
+            """connection.Execute("DELETE FROM t WHERE id = @Id", new { Id = 1, Filter = new Args() });""",
+            "protected internal class Args { public int Id { get; set; } }"));
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id == "JAUNTYGEN003");
+        Assert.Contains("default(global::RootProbe.DataAccess.Args)", result.Source, StringComparison.Ordinal);
+        Assert.Empty(result.CompileErrors);
+    }
+
+    [Theory]
+    [InlineData("private protected class Args { public int Id { get; set; } }")]
+    [InlineData("protected class Args { public int Id { get; set; } }")]
+    public void AProtectedOrPrivateProtectedParametersType_StillReportsJAUNTYGEN003(string members)
+    {
+        var result = RunGenerator(Consumer(
+            """connection.Execute("DELETE FROM t WHERE id = @Id", new Args());""",
+            members));
+
+        Assert.Single(result.Diagnostics, d => d.Id == "JAUNTYGEN003");
+        Assert.DoesNotContain("Args", result.Source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCachedParameterSite_HoldsNoRoslynLocation()
+    {
+        Type site = typeof(global::Extrode.Jaunty.SourceGenerator.JauntyGenerator)
+            .GetNestedType("ParameterSite", System.Reflection.BindingFlags.NonPublic)!;
+
+        IEnumerable<Type> fieldTypes = site
+            .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .Select(f => Nullable.GetUnderlyingType(f.FieldType) ?? f.FieldType);
+
+        Assert.DoesNotContain(fieldTypes, t => typeof(Location).IsAssignableFrom(t));
+    }
+
+    [Fact]
+    public void JAUNTYGEN003_IsStillReportedAtTheArgument()
+    {
+        string source = Consumer("""
+            object p = new { Id = 1 };
+            connection.Execute("DELETE FROM t WHERE id = @Id", p);
+            """);
+
+        Diagnostic diagnostic = Assert.Single(RunGenerator(source).Diagnostics, d => d.Id == "JAUNTYGEN003");
+
+        int expectedStart = source.IndexOf(", p);", StringComparison.Ordinal) + 2;
+        Assert.Equal(expectedStart, diagnostic.Location.SourceSpan.Start);
+        Assert.Equal(1, diagnostic.Location.SourceSpan.Length);
+        Assert.Equal(
+            source[..expectedStart].Count(c => c == '\n'),
+            diagnostic.Location.GetLineSpan().StartLinePosition.Line);
+    }
+
     /// <summary>
     /// The message has to say what to do about it, not merely that something is wrong - the round-26
     /// lesson about error text naming a symptom and leaving the cause to guesswork.

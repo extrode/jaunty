@@ -404,6 +404,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         // A null literal binds to this overload over the object?-parameter overload (SpParameters
@@ -498,6 +499,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         SpParameters spParameters = parameters ?? new SpParameters();
@@ -573,6 +575,7 @@ public static partial class Jaunty
         ArgumentException.ThrowIfNullOrWhiteSpace(procedureName);
 #else
         if (connection is null) throw new ArgumentNullException(nameof(connection));
+        if (procedureName is null) throw new ArgumentNullException(nameof(procedureName));
         if (string.IsNullOrWhiteSpace(procedureName)) throw new ArgumentException("Procedure name cannot be empty or whitespace.", nameof(procedureName));
 #endif
         SpParameters spParameters = parameters ?? new SpParameters();

@@ -472,6 +472,18 @@ Asynchronously executes a stored procedure with output parameters that does not 
 public static ValueTask<int> ExecuteStoredProcedureNonQueryAsync(this IDbConnection connection, string procedureName, SpParameters parameters, CommandOptions options = default, CancellationToken cancellationToken = default)
 ```
 
+### Options-free overloads (`SpParameters?`, `CancellationToken`)
+
+Each async method above also has an overload without `CommandOptions`, so a token can be passed without spelling out `default(CommandOptions<T>)`. A `null` `SpParameters` runs the procedure with no parameters.
+
+```csharp
+public static ValueTask<List<T>> ExecuteStoredProcedureAsync<T>(this IDbConnection connection, string procedureName, SpParameters? parameters, CancellationToken cancellationToken) where T : new()
+public static ValueTask<T> ExecuteStoredProcedureFirstAsync<T>(this IDbConnection connection, string procedureName, SpParameters? parameters, CancellationToken cancellationToken) where T : new()
+public static ValueTask<T?> ExecuteStoredProcedureFirstOrDefaultAsync<T>(this IDbConnection connection, string procedureName, SpParameters? parameters, CancellationToken cancellationToken) where T : new()
+public static ValueTask<T> ExecuteStoredProcedureScalarAsync<T>(this IDbConnection connection, string procedureName, SpParameters? parameters, CancellationToken cancellationToken)
+public static ValueTask<int> ExecuteStoredProcedureNonQueryAsync(this IDbConnection connection, string procedureName, SpParameters? parameters, CancellationToken cancellationToken)
+```
+
 ## SpParameters Class
 
 The `SpParameters` class provides methods for defining stored procedure parameters:

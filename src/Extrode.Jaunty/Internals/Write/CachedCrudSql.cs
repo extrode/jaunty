@@ -53,8 +53,10 @@ internal sealed class CachedCrudSql
     /// A dictionary rather than an anonymous type because the name is only known at runtime;
     /// <c>ParameterBinder</c> already treats <c>IDictionary&lt;string, object?&gt;</c> as a
     /// first-class parameter set, so an interceptor can hand this straight back to Extrode.Jaunty.
-    /// The column name carries no dialect prefix, matching the property-name convention an
-    /// anonymous parameter object would have used.
+    /// The name carries no dialect prefix, matching the property-name convention an anonymous
+    /// parameter object would have used. It is <c>PlaceholderName.For</c> of the key column, the
+    /// name the statement uses: the column name itself unless it holds a character other than a
+    /// letter, digit or underscore (AUD-R42 F29).
     /// </para>
     /// </remarks>
     public Dictionary<string, object?> DescribeIdParameter(object? id)
@@ -62,7 +64,7 @@ internal sealed class CachedCrudSql
         // Reporting must never be the thing that throws: the by-id callers all check
         // SelectByIdSql/DeleteByIdSql first, which implies a single key, but an empty key list
         // here should degrade to the old name rather than take down the call it is describing.
-        string name = Metadata.PrimaryKeys.Count > 0 ? Metadata.PrimaryKeys[0].ColumnName : "Id";
+        string name = Metadata.PrimaryKeys.Count > 0 ? PlaceholderName.For(Metadata.PrimaryKeys[0].ColumnName) : "Id";
 
         return new Dictionary<string, object?>(1, StringComparer.OrdinalIgnoreCase) { [name] = id };
     }

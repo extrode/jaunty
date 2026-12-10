@@ -24,7 +24,8 @@ public sealed class SQLiteTypeMapper : ITypeMapper
             // arm of its own under the comment "Explicitly use int for common names", which
             // described neither the arm it labelled (it returns long) nor any decision this switch
             // makes.
-            "INT" or "INTEGER" or "TINYINT" or "SMALLINT" or "MEDIUMINT" or "INT2" or "INT8" or "BIGINT" =>
+            "INT" or "INTEGER" or "TINYINT" or "SMALLINT" or "MEDIUMINT" or "INT2" or "INT8" or "BIGINT" or
+            "UNSIGNED BIG INT" or "BIG INT" =>
                 new CSharpTypeInfo { TypeName = "long", IsValueType = true },
 
             // Real types
@@ -61,6 +62,11 @@ public sealed class SQLiteTypeMapper : ITypeMapper
             // GUID/UUID (SQLite stores as text or blob)
             "GUID" or "UUID" or "UNIQUEIDENTIFIER" =>
                 new CSharpTypeInfo { TypeName = "Guid", IsValueType = true, RequiredUsing = "System" },
+
+            // AUD-R43 F25-1: SQLite's first affinity rule - a declared type containing "INT" has
+            // INTEGER affinity - so INT4, BIGINT UNSIGNED and the like store 64-bit integers too.
+            _ when dataType.Contains("INT") =>
+                new CSharpTypeInfo { TypeName = "long", IsValueType = true },
 
             // Default to object for unknown types
             _ => new CSharpTypeInfo { TypeName = "object", IsValueType = false }

@@ -115,7 +115,7 @@ public partial class JauntyGenerator
         context.RegisterSourceOutput(
             sites.Where(static site => site is { UnrootableType: not null }),
             static (spc, site) => spc.ReportDiagnostic(Diagnostic.Create(
-                UnrootableParameterTypeDescriptor, site!.Value.Location, site.Value.UnrootableType)));
+                UnrootableParameterTypeDescriptor, site!.Value.Location?.ToLocation(), site.Value.UnrootableType)));
     }
 
     /// <summary>
@@ -155,9 +155,15 @@ public partial class JauntyGenerator
     /// What one Extrode.Jaunty call site's parameters argument turned out to be: something to root, something
     /// to warn about, or neither.
     /// </summary>
+    /// <remarks>
+    /// AUD-R43 F29-1: the location is a <see cref="LocationInfo"/>, not a <see cref="Location"/>. A
+    /// <see cref="Location"/> roots its whole <see cref="SyntaxTree"/>, so every unrootable call site
+    /// kept its file's tree alive in the driver cache for the IDE session - the defect AUD-R35-230
+    /// fixed in <c>HandWrittenMapper</c>.
+    /// </remarks>
     private readonly struct ParameterSite : IEquatable<ParameterSite>
     {
-        private ParameterSite(ParameterRoot? root, string? unrootableType, Location? location)
+        private ParameterSite(ParameterRoot? root, string? unrootableType, LocationInfo? location)
         {
             Root = root;
             UnrootableType = unrootableType;
@@ -168,11 +174,11 @@ public partial class JauntyGenerator
             => new(new ParameterRoot(expression, isWitness), unrootableType: null, location: null);
 
         public static ParameterSite Unrootable(string typeDisplay, Location location)
-            => new(root: null, typeDisplay, location);
+            => new(root: null, typeDisplay, LocationInfo.From(location));
 
         public ParameterRoot? Root { get; }
         public string? UnrootableType { get; }
-        public Location? Location { get; }
+        public LocationInfo? Location { get; }
 
         public bool Equals(ParameterSite other)
             => Nullable.Equals(Root, other.Root)
@@ -553,9 +559,10 @@ public partial class JauntyGenerator
     /// </summary>
     /// <remarks>
     /// Generated code sits in its own file, so a <c>file</c>-local type is out of reach even though it
-    /// is in the same assembly; a <c>private</c> or <c>protected</c> nested type is out of reach from
-    /// a top-level class. <c>internal</c> is fine - same assembly - which is why this is not simply a
-    /// public-only check.
+    /// is in the same assembly; a <c>private</c>, <c>protected</c> or <c>private protected</c> nested
+    /// type is out of reach from a top-level class. <c>internal</c> and <c>protected internal</c> are
+    /// fine - same assembly - which is why this is not simply a public-only check (AUD-R43 F29-2:
+    /// <c>protected internal</c> was treated as unreachable and drew a false JAUNTYGEN003).
     /// </remarks>
     private static bool IsNameableFrom(ITypeSymbol type)
     {
@@ -580,7 +587,7 @@ public partial class JauntyGenerator
 
         for (INamedTypeSymbol? current = named; current is not null; current = current.ContainingType)
         {
-            if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal))
+            if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
                 return false;
 
             // AUD-R42 F21: a containing type's arguments are part of the name too; Repo<T>.Args

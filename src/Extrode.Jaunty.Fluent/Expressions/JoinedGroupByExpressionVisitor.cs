@@ -90,6 +90,9 @@ internal sealed class JoinedGroupByExpressionVisitor
         if (expr is UnaryExpression convert && convert.NodeType == ExpressionType.Convert)
             expr = convert.Operand;
 
+        if (HavingExpressionHelpers.TryTranslateClosedBoolean(expr, _havingLambdaParameters, out string closedBoolean))
+            return closedBoolean;
+
         if (expr is BinaryExpression binary)
         {
             string op = GetSqlOperator(binary.NodeType);

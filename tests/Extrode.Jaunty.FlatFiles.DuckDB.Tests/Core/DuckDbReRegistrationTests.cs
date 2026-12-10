@@ -80,4 +80,26 @@ public class DuckDbReRegistrationTests : IDisposable
         Assert.Equal(1, db.Delete<InventoryItem>(i => i.ItemId == 10));
         Assert.Equal([11, 12], db.Query<InventoryItem>(SelectAll).Select(i => i.ItemId));
     }
+
+    [Fact]
+    public void AFailedReRegistration_KeepsTheMutatedTable()
+    {
+        using DuckDb db = OpenMutated();
+
+        Assert.ThrowsAny<Exception>(() => db.RegisterSource(CsvSource(Path.Combine(_dataDir, "missing.csv"))));
+
+        Assert.Equal([1], db.Query<InventoryItem>(SelectAll).Select(i => i.ItemId));
+        Assert.True(db.IsModified<InventoryItem>());
+    }
+
+    [Fact]
+    public async Task AFailedReRegistration_KeepsTheMutatedTable_Async()
+    {
+        using DuckDb db = OpenMutated();
+
+        await Assert.ThrowsAnyAsync<Exception>(async () => await db.RegisterSourceAsync(CsvSource(Path.Combine(_dataDir, "missing.csv"))));
+
+        Assert.Equal([1], db.Query<InventoryItem>(SelectAll).Select(i => i.ItemId));
+        Assert.True(db.IsModified<InventoryItem>());
+    }
 }
