@@ -51,6 +51,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="QueryPartialSingle{T}(IDbConnection, string)"/>
     /// <seealso cref="QueryPartialFirstOrDefault{T}(IDbConnection, string)"/>
@@ -97,6 +98,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.
@@ -150,6 +152,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="CommandOptions{T}"/>
     /// <seealso cref="QueryPartialSingleOrDefault{T}(IDbConnection, string)"/>
@@ -200,6 +203,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the query returns more than one result.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when parameter count doesn't match the SQL.

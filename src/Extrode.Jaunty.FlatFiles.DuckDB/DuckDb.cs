@@ -125,6 +125,8 @@ public sealed partial class DuckDb : IFlatFile
         // of type Table, trying to replace with type View"), so the table - which holds the
         // mutated data - is left alone. Preloaded sources are exempt: their CREATE OR REPLACE
         // TABLE deliberately reloads from the file every time.
+        IFileSource? replacing = null;
+        DuckDBTransaction? transaction = null;
         if (!PreloadRegistry.IsPreloaded(_connection, source) && ExistsAsTable(source.TableName))
         {
             if (!IsReRegistration(source, out IFileSource? previous))
@@ -136,17 +138,36 @@ public sealed partial class DuckDb : IFlatFile
                 return;
             }
 
+            // A failed CREATE must not lose the previous table or its unsaved edits, so the DROP
+            // and the CREATE share one transaction and the mutation state is forgotten only after.
+            replacing = previous;
+            transaction = TablePromoter.TryBeginOwnTransaction(_connection);
             using DuckDBCommand drop = _connection.CreateCommand();
             drop.CommandText = DropTableSql(source);
             drop.ExecuteNonQuery();
-            ForgetMutations(previous!, source);
         }
 
-        string sql = GenerateRegistrationSql(source);
+        try
+        {
+            string sql = GenerateRegistrationSql(source);
 
-        using DuckDBCommand cmd = _connection.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.ExecuteNonQuery();
+            using DuckDBCommand cmd = _connection.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.ExecuteNonQuery();
+            transaction?.Commit();
+        }
+        catch
+        {
+            transaction?.Rollback();
+            throw;
+        }
+        finally
+        {
+            transaction?.Dispose();
+        }
+
+        if (replacing is not null)
+            ForgetMutations(replacing, source);
 
         if (_options.ValidateSchema && source.EntityType != typeof(object))
             ValidateSchema(source);
@@ -166,6 +187,8 @@ public sealed partial class DuckDb : IFlatFile
             PreloadRegistry.Mark(_connection, source);
 
         // Same promoted-table guard as RegisterSource; see the comment there.
+        IFileSource? replacing = null;
+        DuckDBTransaction? transaction = null;
         if (!PreloadRegistry.IsPreloaded(_connection, source) && await ExistsAsTableAsync(source.TableName, cancellationToken).ConfigureAwait(false))
         {
             if (!IsReRegistration(source, out IFileSource? previous))
@@ -177,22 +200,42 @@ public sealed partial class DuckDb : IFlatFile
                 return;
             }
 
+            // Same single transaction as RegisterSource; see the comment there.
+            replacing = previous;
+            transaction = TablePromoter.TryBeginOwnTransaction(_connection);
             DuckDBCommand drop = _connection.CreateCommand();
             await using (drop.ConfigureAwait(false))
             {
                 drop.CommandText = DropTableSql(source);
                 await drop.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            ForgetMutations(previous!, source);
         }
 
-        string sql = await GenerateRegistrationSqlAsync(source, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            string sql = await GenerateRegistrationSqlAsync(source, cancellationToken).ConfigureAwait(false);
 
-        DuckDBCommand cmd = _connection.CreateCommand();
-        await using var cmdDisposer = cmd.ConfigureAwait(false);
-        cmd.CommandText = sql;
-        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            DuckDBCommand cmd = _connection.CreateCommand();
+            await using (cmd.ConfigureAwait(false))
+            {
+                cmd.CommandText = sql;
+                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            transaction?.Commit();
+        }
+        catch
+        {
+            transaction?.Rollback();
+            throw;
+        }
+        finally
+        {
+            transaction?.Dispose();
+        }
+
+        if (replacing is not null)
+            ForgetMutations(replacing, source);
 
         if (_options.ValidateSchema && source.EntityType != typeof(object))
             await ValidateSchemaAsync(source, cancellationToken).ConfigureAwait(false);

@@ -59,6 +59,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, object, CancellationToken)"/>
     /// <seealso cref="QueryStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
@@ -116,6 +117,7 @@ public static partial class Jaunty
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, object, CommandOptions{T}, CancellationToken)"/>
@@ -174,6 +176,7 @@ public static partial class Jaunty
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="CommandOptions{T}"/>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
@@ -235,6 +238,7 @@ public static partial class Jaunty
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the connection is not a <see cref="DbConnection"/>.
+    /// Also thrown when a NULL column is read into a non-nullable property.
     /// </exception>
     /// <seealso cref="QueryPartialStreamAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="CommandOptions{T}"/>
