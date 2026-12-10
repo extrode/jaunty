@@ -360,6 +360,9 @@ public static class JauntyConfig
     /// <inheritdoc cref="JauntyConfigBuilder.CopyImportFactory"/>
     public static CopyImportFactory? CopyImportFactory => Read().CopyImportFactory;
 
+    /// <inheritdoc cref="JauntyConfigBuilder.CopyImportFactoryAsync"/>
+    public static CopyImportFactoryAsync? CopyImportFactoryAsync => Read().CopyImportFactoryAsync;
+
     /// <inheritdoc cref="JauntyConfigBuilder.ReflectionMultiMapperResolver"/>
     public static Func<Type, Type, object>? ReflectionMultiMapperResolver => Read().ReflectionMultiMapperResolver;
 

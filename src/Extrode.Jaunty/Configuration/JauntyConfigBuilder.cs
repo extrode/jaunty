@@ -43,6 +43,7 @@ public sealed class JauntyConfigBuilder
         ReflectionMultiMapperResolverN = from.ReflectionMultiMapperResolverN;
         SpecialTypeMapperResolver = from.SpecialTypeMapperResolver;
         CopyImportFactory = from.CopyImportFactory;
+        CopyImportFactoryAsync = from.CopyImportFactoryAsync;
         DefaultEnumStorage = from.DefaultEnumStorage;
         _typeHandlers = new List<KeyValuePair<Type, ITypeHandler>>(from.TypeHandlers);
         AddedTypeHandlersFrom = _typeHandlers.Count;
@@ -138,6 +139,16 @@ public sealed class JauntyConfigBuilder
     /// and CSV import uses the server-side path, where the database engine opens the file.
     /// </remarks>
     public CopyImportFactory? CopyImportFactory { get; set; }
+
+    /// <summary>
+    /// Asynchronous client-side bulk-copy provider, used by the asynchronous CSV import in
+    /// preference to <see cref="CopyImportFactory"/>.
+    /// </summary>
+    /// <remarks>
+    /// <c>UseNpgsqlCopy()</c> sets both. Leave this unset and the asynchronous import falls back to
+    /// <see cref="CopyImportFactory"/>, which opens the copy synchronously.
+    /// </remarks>
+    public CopyImportFactoryAsync? CopyImportFactoryAsync { get; set; }
 
     /// <summary>
     /// How an enum without an <see cref="EnumStorageAttribute"/> is stored. Default:

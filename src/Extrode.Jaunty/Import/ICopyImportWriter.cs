@@ -68,3 +68,13 @@ public interface ICopyImportWriter : IDisposable
 /// <param name="copyCommand">The provider-specific copy command, for example
 /// <c>COPY "public"."products" FROM STDIN WITH (FORMAT csv, ...)</c>.</param>
 public delegate ICopyImportWriter? CopyImportFactory(IDbConnection connection, string copyCommand);
+
+/// <summary>
+/// The asynchronous form of <see cref="CopyImportFactory"/>, used by the asynchronous CSV import.
+/// Opening a copy sends the command and waits for the server to accept it, so this lets that wait
+/// run without blocking a thread and lets <paramref name="cancellationToken"/> cancel it.
+/// </summary>
+/// <param name="connection">The open connection to copy into.</param>
+/// <param name="copyCommand">The provider-specific copy command.</param>
+/// <param name="cancellationToken">Cancels opening the copy.</param>
+public delegate ValueTask<ICopyImportWriter?> CopyImportFactoryAsync(IDbConnection connection, string copyCommand, CancellationToken cancellationToken);
