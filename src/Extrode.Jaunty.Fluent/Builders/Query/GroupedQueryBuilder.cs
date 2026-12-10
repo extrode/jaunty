@@ -374,6 +374,9 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
         if (expr is UnaryExpression convert && convert.NodeType == ExpressionType.Convert)
             expr = convert.Operand;
 
+        if (HavingExpressionHelpers.TryTranslateClosedBoolean(expr, _havingLambdaParameters, out string closedBoolean))
+            return closedBoolean;
+
         if (expr is BinaryExpression binary)
         {
             string op = GetSqlOperator(binary.NodeType);
