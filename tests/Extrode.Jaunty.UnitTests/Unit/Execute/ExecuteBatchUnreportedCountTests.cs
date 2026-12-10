@@ -38,14 +38,12 @@ public sealed class ExecuteBatchUnreportedCountTests : IDisposable
 
     private static readonly object[] ThreeSets = [new Order { Id = 1 }, new Order { Id = 2 }, new Order { Id = 3 }];
 
-    private static readonly CommandOptions Procedure = new(commandType: CommandType.StoredProcedure);
-
     [Fact]
     public void EverySetUnreported_ReturnsMinusOne()
     {
         Returning(-1, -1, -1);
 
-        Assert.Equal(-1, _connection.ExecuteBatch("dbo.UpsertOrder", ThreeSets, Procedure));
+        Assert.Equal(-1, _connection.ExecuteBatch("UPDATE orders SET x = 1 WHERE id = @Id", ThreeSets));
     }
 
     [Fact]
@@ -80,7 +78,7 @@ public sealed class ExecuteBatchUnreportedCountTests : IDisposable
     {
         Returning(-1, -1, -1);
 
-        Assert.Equal(-1, await _connection.ExecuteBatchAsync("dbo.UpsertOrder", ThreeSets, Procedure));
+        Assert.Equal(-1, await _connection.ExecuteBatchAsync("UPDATE orders SET x = 1 WHERE id = @Id", ThreeSets));
     }
 
     [Fact]

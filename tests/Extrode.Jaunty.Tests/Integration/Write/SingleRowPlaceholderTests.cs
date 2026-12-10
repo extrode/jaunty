@@ -120,14 +120,14 @@ public class SingleRowPlaceholderTests : IDisposable
         string price = "@" + PlaceholderName.For("price$usd");
         string key = "@" + PlaceholderName.For("row$id");
 
-        Assert.Contains("\"price$usd\"", sql.InsertSql);
+        Assert.Contains("price$usd, ", sql.InsertSql);
         Assert.Contains(price, sql.InsertSql);
         Assert.Contains("@price_usd", sql.InsertSql);
-        Assert.Contains("\"price$usd\" = " + price, sql.UpdateSql);
-        Assert.Contains("\"row$id\" = " + key, sql.UpdateSql);
-        Assert.Contains("\"row$id\" = " + key, sql.DeleteSql);
-        Assert.Contains("\"row$id\" = " + key, sql.DeleteByIdSql);
-        Assert.Contains("\"row$id\" = " + key, sql.SelectByIdSql);
+        Assert.Contains("price$usd = " + price, sql.UpdateSql);
+        Assert.Contains("row$id = " + key, sql.UpdateSql);
+        Assert.Contains("row$id = " + key, sql.DeleteSql);
+        Assert.Contains("row$id = " + key, sql.DeleteByIdSql);
+        Assert.Contains("row$id = " + key, sql.SelectByIdSql);
         Assert.Contains(price, sql.UpsertSql);
         Assert.Contains(key, sql.UpsertSql);
     }

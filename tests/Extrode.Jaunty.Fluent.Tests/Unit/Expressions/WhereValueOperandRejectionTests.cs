@@ -55,6 +55,6 @@ public class WhereValueOperandRejectionTests
 
         string sql = Translate(p => p.Name.StartsWith(prefix));
 
-        Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+        Assert.Equal("Name GLOB @Name", sql);
     }
 }
