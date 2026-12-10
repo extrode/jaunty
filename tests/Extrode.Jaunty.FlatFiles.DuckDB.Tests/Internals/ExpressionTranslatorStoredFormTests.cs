@@ -253,6 +253,22 @@ public class ExpressionTranslatorStoredFormTests : IDisposable
     }
 
     [Fact]
+    public void Update_SetsANumericStoredEnumAsItsNumber()
+    {
+        Assert.Equal(1, _db.Update<GradedRow>(r => r.Id == 1, r => r.Code, Status.Closed));
+
+        Assert.Equal(3, _db.Delete<GradedRow>(r => r.Code == Status.Closed));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SetsANumericStoredEnumAsItsNumber()
+    {
+        Assert.Equal(1, await _db.UpdateAsync<GradedRow>(r => r.Id == 1, r => r.Code, Status.Closed));
+
+        Assert.Equal(3, _db.Delete<GradedRow>(r => r.Code == Status.Closed));
+    }
+
+    [Fact]
     public void Delete_WithAnIgnoreCaseComparer_MatchesEitherCasing()
     {
         string[] names = ["ALICE", "BOB"];

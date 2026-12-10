@@ -67,17 +67,6 @@ internal static class ExpressionTranslator
     }
 
     /// <summary>
-    /// AUD-R42 F08: the value an <c>Update</c> assigns to <paramref name="columnSelector"/>'s column,
-    /// in the same stored form a predicate on that column binds (see <see cref="ToStoredForm"/>), so
-    /// an enum or char SET writes what the WHERE clause and the import DDL say the column holds.
-    /// </summary>
-    public static object? ToStoredSetValue<T>(Expression<Func<T, object>> columnSelector, object? value)
-    {
-        MemberExpression? member = ExtractMemberExpression(columnSelector.Body);
-        return member is null ? value : ToStoredForm(member, value);
-    }
-
-    /// <summary>
     /// AUD-R26-067: the fourth copy of the "[Column] name or property name" rule, now shared with
     /// <see cref="ColumnMappingCache"/> and <see cref="Import.TargetDdlGenerator"/> via
     /// <see cref="MappedPropertyFilter"/>.
