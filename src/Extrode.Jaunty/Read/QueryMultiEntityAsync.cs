@@ -1163,7 +1163,7 @@ public static partial class Jaunty
     /// var (order, customer) = await connection.QuerySingleAsync&lt;Order, Customer&gt;(
     ///     "SELECT o.id AS OrderId, o.Date, o.Total, c.id AS CustomerId, c.Name, c.Email " +
     ///     "FROM Orders o JOIN Customers c ON o.CustomerId = c.Id " +
-    ///     "WHERE o.id = @OrderId",
+    ///     "WHERE o.id = 1",
     ///     CommandOptions&lt;(Order, Customer)&gt;.WithTransaction(tx));
     /// </code>
     /// </example>
@@ -1503,7 +1503,7 @@ public static partial class Jaunty
     /// var result = await connection.QuerySingleOrDefaultAsync&lt;Order, Customer&gt;(
     ///     "SELECT o.id AS OrderId, o.Date, o.Total, c.id AS CustomerId, c.Name, c.Email " +
     ///     "FROM Orders o JOIN Customers c ON o.CustomerId = c.Id " +
-    ///     "WHERE o.id = @OrderId",
+    ///     "WHERE o.id = 1",
     ///     CommandOptions&lt;(Order, Customer)&gt;.WithTransaction(tx));
     /// </code>
     /// </example>

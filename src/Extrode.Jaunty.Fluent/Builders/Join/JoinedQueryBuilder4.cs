@@ -103,8 +103,8 @@ internal sealed class JoinClause4Builder<T1, T2, T3, T4> : IJoinClause<T1, T2, T
 
         (string condition, List<(string Name, object? Value)> parameters) = visitor.Translate(predicate);
 
-        // Renumbered against the query-wide sequence for the same reason as the arity-3 overload:
-        // by the fourth join the query can already hold "jp0", and each visitor restarts at 0.
+        // Same as the arity-3 overload: a column-derived name minted here may already be bound
+        // by an earlier join or WHERE; RegisterExpressionParameters suffixes a colliding one.
         ReleaseBoundParameters();
         int start = root.ParameterCount;
         JoinedQuery4Builder<T1, T2, T3, T4> joinedQuery = CreateJoinedQuery4(root.RegisterExpressionParameters(condition, parameters), alias);
@@ -497,8 +497,9 @@ internal sealed partial class JoinedQuery4Builder<T1, T2, T3, T4> : IJoinedQuery
 
         string sql = _parent._parent.BuildSelectSql(allColumns);
 
+        object describedParameters = _parent._parent.DescribeParameters();
         return CommandObservation.Execute(
-            sql, _parent._parent.DescribeParameters(), _parent._parent.Connection, CommandType.Text, Body);
+            sql, describedParameters, _parent._parent.Connection, CommandType.Text, Body);
 
         List<(T1, T2, T3, T4)> Body()
         {
@@ -509,7 +510,7 @@ internal sealed partial class JoinedQuery4Builder<T1, T2, T3, T4> : IJoinedQuery
             _parent._parent.BindParameters(command);
             FluentCommandOptions.Apply(command, _parent._parent.Connection, options);
 
-            CommandObservation.Log(sql, _parent._parent.DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = _parent._parent.Connection.State == ConnectionState.Closed;
             if (wasClosed)
@@ -652,8 +653,9 @@ internal sealed partial class JoinedQuery4Builder<T1, T2, T3, T4> : IJoinedQuery
 
         string sql = _parent._parent.BuildSelectSql(allColumns);
 
+        object describedParameters = _parent._parent.DescribeParameters();
         return await CommandObservation.ExecuteAsync(
-            sql, _parent._parent.DescribeParameters(), _parent._parent.Connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
+            sql, describedParameters, _parent._parent.Connection, CommandType.Text, Body, cancellationToken).ConfigureAwait(false);
 
         async ValueTask<List<(T1, T2, T3, T4)>> Body()
         {
@@ -669,7 +671,7 @@ internal sealed partial class JoinedQuery4Builder<T1, T2, T3, T4> : IJoinedQuery
             _parent._parent.BindParameters(command);
             FluentCommandOptions.Apply(command, _parent._parent.Connection, options);
 
-            CommandObservation.Log(sql, _parent._parent.DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = _parent._parent.Connection.State == ConnectionState.Closed;
             if (wasClosed)

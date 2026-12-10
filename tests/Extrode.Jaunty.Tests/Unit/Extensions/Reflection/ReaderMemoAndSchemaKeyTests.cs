@@ -78,8 +78,12 @@ public class ReaderMemoAndSchemaKeyTests : IDisposable
         Assert.Same(first, MultiEntityMapper<MemoPairLeft, MemoPairRight>.Get(reader));
     }
 
-    private static string KeyOf(Type mapper, IDataReader reader) =>
-        (string)mapper.GetMethod("BuildSchemaKey", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [reader])!;
+    private static string KeyOf(Type mapper, IDataReader reader)
+    {
+        MethodInfo method = mapper.GetMethod("BuildSchemaKey", BindingFlags.NonPublic | BindingFlags.Static)!;
+        object[] arguments = method.GetParameters().Length == 2 ? [reader, ConfigurationGeneration.Current] : [reader];
+        return (string)method.Invoke(null, arguments)!;
+    }
 
     public static TheoryData<int> Arities => new() { 2, 3, 4, 5, 6, 7 };
 
@@ -164,5 +168,64 @@ public class ReaderMemoAndSchemaKeyTests : IDisposable
         reader.Reshape([Marker, "Id"], ["named", 1]);
 
         Assert.NotSame(first, MultiEntityMapper<MarkedName, MemoPairRight>.Get(reader));
+    }
+
+    [Fact]
+    public void APairMapperChosenBeforeAnInvalidation_IsNotRememberedUnderTheNewGeneration()
+    {
+        var reader = new InvalidatingOnFirstNameReader(new MutableStubReader(["Id", "Name", "Code"], [1, "n", "c"]));
+
+        MultiEntityMapper<MemoPairLeft, MemoPairRight> first = MultiEntityMapper<MemoPairLeft, MemoPairRight>.Get(reader);
+
+        Assert.NotSame(first, MultiEntityMapper<MemoPairLeft, MemoPairRight>.Get(reader));
+    }
+
+    private sealed class InvalidatingOnFirstNameReader(IDataReader inner) : IDataReader
+    {
+        private bool _invalidated;
+
+        public string GetName(int i)
+        {
+            if (!_invalidated)
+            {
+                _invalidated = true;
+                ConfigurationGeneration.Invalidate();
+            }
+
+            return inner.GetName(i);
+        }
+
+        public object this[int i] => inner[i];
+        public object this[string name] => inner[name];
+        public int Depth => inner.Depth;
+        public bool IsClosed => inner.IsClosed;
+        public int RecordsAffected => inner.RecordsAffected;
+        public int FieldCount => inner.FieldCount;
+        public void Close() => inner.Close();
+        public void Dispose() => inner.Dispose();
+        public bool GetBoolean(int i) => inner.GetBoolean(i);
+        public byte GetByte(int i) => inner.GetByte(i);
+        public long GetBytes(int i, long fieldOffset, byte[]? buffer, int bufferoffset, int length) => inner.GetBytes(i, fieldOffset, buffer, bufferoffset, length);
+        public char GetChar(int i) => inner.GetChar(i);
+        public long GetChars(int i, long fieldoffset, char[]? buffer, int bufferoffset, int length) => inner.GetChars(i, fieldoffset, buffer, bufferoffset, length);
+        public IDataReader GetData(int i) => inner.GetData(i);
+        public string GetDataTypeName(int i) => inner.GetDataTypeName(i);
+        public DateTime GetDateTime(int i) => inner.GetDateTime(i);
+        public decimal GetDecimal(int i) => inner.GetDecimal(i);
+        public double GetDouble(int i) => inner.GetDouble(i);
+        public Type GetFieldType(int i) => inner.GetFieldType(i);
+        public float GetFloat(int i) => inner.GetFloat(i);
+        public Guid GetGuid(int i) => inner.GetGuid(i);
+        public short GetInt16(int i) => inner.GetInt16(i);
+        public int GetInt32(int i) => inner.GetInt32(i);
+        public long GetInt64(int i) => inner.GetInt64(i);
+        public int GetOrdinal(string name) => inner.GetOrdinal(name);
+        public DataTable? GetSchemaTable() => inner.GetSchemaTable();
+        public string GetString(int i) => inner.GetString(i);
+        public object GetValue(int i) => inner.GetValue(i);
+        public int GetValues(object[] values) => inner.GetValues(values);
+        public bool IsDBNull(int i) => inner.IsDBNull(i);
+        public bool NextResult() => inner.NextResult();
+        public bool Read() => inner.Read();
     }
 }

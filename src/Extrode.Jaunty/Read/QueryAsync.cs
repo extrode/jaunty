@@ -52,9 +52,7 @@ public static partial class Jaunty
     /// Thrown when the connection is not a <see cref="DbConnection"/>, when a property has no matching column, 
     /// or when a non-nullable property receives a NULL value.
     /// </exception>
-    /// <exception cref="ArgumentException">
-    /// Thrown when the number of provided parameters doesn't match the SQL.
-    /// </exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is empty or whitespace.</exception>
     /// <seealso cref="Query{T}(IDbConnection, string)"/>
     /// <seealso cref="QueryPartialAsync{T}(IDbConnection, string, CancellationToken)"/>
     /// <seealso cref="QueryFirstAsync{T}(IDbConnection, string, CancellationToken)"/>
@@ -187,7 +185,7 @@ public static partial class Jaunty
     /// // With transaction
     /// using var tx = connection.BeginTransaction();
     /// var products = await connection.QueryAsync&lt;Product&gt;(
-    ///     "SELECT * FROM products WHERE category_id = @CategoryId",
+    ///     "SELECT * FROM products",
     ///     CommandOptions&lt;Product&gt;.WithTransaction(tx));
     /// 
     /// // With timeout

@@ -101,6 +101,30 @@ public class ExpressionTranslatorExactShapeTests
     }
 
     [Fact]
+    public void InClause_WithANullElement_AlsoMatchesNullRows()
+    {
+        var regions = new List<string?> { "North", null };
+        Expression<Func<SalesRecord, bool>> predicate = x => regions.Contains(x.Region);
+
+        var (sql, parameters) = ExpressionTranslator.Translate(predicate);
+
+        Assert.Equal("(\"region\" IN ($1) OR \"region\" IS NULL)", sql);
+        Assert.Equal("North", Assert.Single(parameters).Value);
+    }
+
+    [Fact]
+    public void InClause_WithOnlyANullElement_IsAnIsNullTest()
+    {
+        string?[] regions = [null];
+        Expression<Func<SalesRecord, bool>> predicate = x => regions.Contains(x.Region);
+
+        var (sql, parameters) = ExpressionTranslator.Translate(predicate);
+
+        Assert.Equal("\"region\" IS NULL", sql);
+        Assert.Empty(parameters);
+    }
+
+    [Fact]
     public void InClause_OverANullCollection_IsRejected()
     {
         List<int>? ids = null;

@@ -291,8 +291,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
         string sql = BuildSelectSql(allColumns);
         if (limit.HasValue) sql = _dialect.GetPagingSql(sql, 0, limit.Value);
 
+        object describedParameters = DescribeParameters();
         return CommandObservation.Execute(
-            sql, DescribeParameters(), _connection, CommandType.Text, Body);
+            sql, describedParameters, _connection, CommandType.Text, Body);
 
         List<(TFrom From, TJoin Joined)> Body()
         {
@@ -302,7 +303,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             command.CommandText = sql;
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = _connection.State == ConnectionState.Closed;
             if (wasClosed)
@@ -339,8 +340,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
         if (limit.HasValue)
             sql = _dialect.GetPagingSql(sql, 0, limit.Value);
 
+        object describedParameters = DescribeParameters();
         return CommandObservation.Execute(
-            sql, DescribeParameters(), _connection, CommandType.Text, Body);
+            sql, describedParameters, _connection, CommandType.Text, Body);
 
         List<T> Body()
         {
@@ -350,7 +352,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             command.CommandText = sql;
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = _connection.State == ConnectionState.Closed;
             if (wasClosed)
@@ -401,8 +403,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
         if (limit.HasValue)
             sql = _dialect.GetPagingSql(sql, 0, limit.Value);
 
+        object describedParameters = DescribeParameters();
         return CommandObservation.Execute(
-            sql, DescribeParameters(), _connection, CommandType.Text, Body);
+            sql, describedParameters, _connection, CommandType.Text, Body);
 
         List<T> Body()
         {
@@ -412,7 +415,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             command.CommandText = sql;
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = _connection.State == ConnectionState.Closed;
             if (wasClosed)

@@ -149,4 +149,25 @@ public class GeneratedBindingSupportHandlerConversionTests : IDisposable
     {
         Assert.Equal(7L, GeneratedBindingSupport.FromDbValueNullable<long>("x"));
     }
+
+    [Fact]
+    public void FromDbValue_DbNullIntoANonNullableValueType_ThrowsInsteadOfDefault()
+    {
+        Assert.Throws<InvalidOperationException>(() => GeneratedBindingSupport.FromDbValue<long>(DBNull.Value));
+    }
+
+    [Fact]
+    public void FromDbValue_HandlerParsingANonNullValueToNull_StillGetsDefault()
+    {
+        TypeHandlerRegistry.Register<long>(new NullReturningHandler());
+
+        Assert.Equal(0L, GeneratedBindingSupport.FromDbValue<long>("x"));
+    }
+
+    private sealed class NullReturningHandler : ITypeHandler
+    {
+        public object? Parse(object? dbValue) => null;
+
+        public object? ToDbValue(object? value) => value;
+    }
 }

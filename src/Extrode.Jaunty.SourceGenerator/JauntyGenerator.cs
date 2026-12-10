@@ -1950,8 +1950,11 @@ public partial class JauntyGenerator : IIncrementalGenerator
 
     /// <summary>
     /// Resolves the table name and optional schema name for an entity class from its
-    /// <c>[Table]</c> attribute (Extrode.Jaunty native or DataAnnotations, matched by simple class
-    /// name so either is accepted). Falls back to the class name when no attribute is present.
+    /// <c>[Table]</c> attribute, matched by exact fully-qualified name: only
+    /// <c>Extrode.Jaunty.Attributes.TableAttribute</c> or
+    /// <c>System.ComponentModel.DataAnnotations.Schema.TableAttribute</c> is read, and any other
+    /// <c>TableAttribute</c> is ignored. Falls back to the class name when no recognized attribute
+    /// is present.
     /// Schema is read from either a positional second constructor argument (Extrode.Jaunty's
     /// <c>TableAttribute(name, schema)</c>) or a named <c>Schema</c> argument (DataAnnotations
     /// style, or Extrode.Jaunty via named argument).

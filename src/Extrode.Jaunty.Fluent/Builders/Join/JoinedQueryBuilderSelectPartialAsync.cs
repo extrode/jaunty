@@ -215,8 +215,9 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
         Func<DbDataReader, CancellationToken, ValueTask<TResult>> read,
         CancellationToken cancellationToken)
     {
+        object describedParameters = DescribeParameters();
         return await CommandObservation.ExecuteAsync(
-            sql, DescribeParameters(), _connection, FluentCommandOptions.Describe(options), Body, cancellationToken).ConfigureAwait(false);
+            sql, describedParameters, _connection, FluentCommandOptions.Describe(options), Body, cancellationToken).ConfigureAwait(false);
 
         async ValueTask<TResult> Body()
         {
@@ -233,7 +234,7 @@ internal partial class JoinedQueryBuilder<TFrom, TJoin>
             FluentCommandOptions.Apply(command, dbConn, options);
             BindParameters(command);
 
-            CommandObservation.Log(sql, DescribeParameters());
+            CommandObservation.Log(sql, describedParameters);
 
             bool wasClosed = dbConn.State == ConnectionState.Closed;
             if (wasClosed)

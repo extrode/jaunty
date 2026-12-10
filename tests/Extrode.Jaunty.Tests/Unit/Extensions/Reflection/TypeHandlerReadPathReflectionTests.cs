@@ -60,6 +60,25 @@ public class TypeHandlerReadPathReflectionTests : IDisposable
         public override object? ToDbValue(Shape? value) => "circle";
     }
 
+    private sealed class GuidAsStringHandler : TypeHandler<Guid>
+    {
+        public override Guid Parse(object? dbValue)
+        {
+            if (dbValue is null or DBNull)
+                return Guid.Empty;
+
+            if (dbValue is string str)
+                return Guid.Parse(str);
+
+            throw new InvalidOperationException($"Cannot convert {dbValue.GetType().Name} to Guid");
+        }
+
+        public override object? ToDbValue(Guid value)
+        {
+            return value == Guid.Empty ? null : value.ToString("D");
+        }
+    }
+
     private sealed class ThrowingGuidHandler : TypeHandler<Guid>
     {
         public override Guid Parse(object? dbValue) => throw new FormatException("handler is broken");
@@ -81,6 +100,28 @@ public class TypeHandlerReadPathReflectionTests : IDisposable
             setter.Set(widget, reader);
 
         Assert.Equal(guid, widget.Token);
+    }
+
+    [Fact]
+    public void TypeHandlerDocExample_ParsesDbNullAsGuidEmpty() =>
+        Assert.Equal(Guid.Empty, new GuidAsStringHandler().Parse(DBNull.Value));
+
+    [Fact]
+    public void NullColumn_IntoANullableHandledProperty_ReadsAsNull_WithoutTheHandler()
+    {
+        JauntyConfig.Reconfigure(jc => jc.RegisterTypeHandler<Guid>(
+            fromDb: v => v is DBNull ? Guid.NewGuid() : Guid.Parse((string)v!),
+            toDb: g => g.ToString()));
+
+        var reader = new SingleRowReader(["Id", "Token"], [1, DBNull.Value]);
+
+        PropertySetter<Widget>[] setters = MetadataCache<Widget>.GetSetters(reader, MappingMode.Strict);
+        var widget = new Widget();
+        Assert.True(reader.Read());
+        foreach (PropertySetter<Widget> setter in setters)
+            setter.Set(widget, reader);
+
+        Assert.Null(widget.Token);
     }
 
     [Fact]

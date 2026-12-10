@@ -106,10 +106,11 @@ public sealed partial class DuckDb
     /// the documented "CSV source -&gt; Parquet output" export into a DuckDB binder error.
     /// </para>
     /// </remarks>
-    private string BuildCopyToSql(IFileSource source, string outputPath)
+    internal string BuildCopyToSql(IFileSource source, string outputPath)
     {
         var format = InferFormatFromExtension(outputPath);
-        var fullPath = Path.GetFullPath(outputPath);
+        // AUD-R41 F17: a remote destination is passed through as-is, as FlatFile.ResolvePath does for reads.
+        var fullPath = IsRemote(outputPath) ? outputPath : Path.GetFullPath(outputPath);
 
         RequireNotTheSourceItself(source, fullPath);
 
@@ -159,7 +160,7 @@ public sealed partial class DuckDb
 
             try
             {
-                fullSourcePath = Path.GetFullPath(sourcePath);
+                fullSourcePath = IsRemote(sourcePath) ? sourcePath : Path.GetFullPath(sourcePath);
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
@@ -229,13 +230,23 @@ public sealed partial class DuckDb
     /// configuration skips the header instead (AUD-R38-027).</item>
     /// </list>
     /// </remarks>
-    private static void RequireInPlaceWriteBackIsLossless(IFileSource source)
+    internal static void RequireInPlaceWriteBackIsLossless(IFileSource source)
     {
         if (source.FilePaths.Count > 1)
         {
             throw new InvalidOperationException(
                 $"In-place WriteBack (WriteBackMode) is not supported for multi-file sources " +
                 $"(source '{source.TableName}' spans {source.FilePaths.Count} files). " +
+                "Use the overload that accepts an explicit output path instead.");
+        }
+
+        // AUD-R41 F17: the temp-file-and-move below is local filesystem work, so a URL source
+        // would be written to a mangled local path and the remote object left unchanged.
+        if (FlatFile.IsRemoteUri(source.FilePath, out string scheme))
+        {
+            throw new InvalidOperationException(
+                $"In-place WriteBack (WriteBackMode) is not supported for remote sources " +
+                $"(source '{source.TableName}' reads the {scheme}:// URL '{source.FilePath}'). " +
                 "Use the overload that accepts an explicit output path instead.");
         }
 

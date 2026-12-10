@@ -181,6 +181,56 @@ public sealed class GeneratedTypeHandlerReadTests
     }
 
     [Fact]
+    public void NonNullableProperty_DbNullThroughAHandler_Throws_OnEveryReadPath()
+    {
+        JauntyConfig.Reconfigure(jc => jc.RegisterTypeHandler<GenMoney>(
+            fromDb: v => v is DBNull ? default : new GenMoney(Convert.ToDecimal(v, System.Globalization.CultureInfo.InvariantCulture)),
+            toDb: m => m.Amount));
+
+        try
+        {
+            Assert.Contains("Amount", Assert.Throws<InvalidOperationException>(() => GenHandledEntity.ReadEntity(Reader(DBNull.Value))).Message);
+            Assert.Contains("Amount", Assert.Throws<InvalidOperationException>(() => GenHandledEntity.ReadEntity(DbReader(DBNull.Value))).Message);
+
+            PlainRecordReader plain = Reader(DBNull.Value);
+            Func<IDataReader, GenHandledEntity> plainMap = GenHandledEntity.Jaunty.CreateRowMapper(plain);
+            Assert.Contains("Amount", Assert.Throws<InvalidOperationException>(() => plainMap(plain)).Message);
+
+            DataTableReader db = DbReader(DBNull.Value);
+            Func<IDataReader, GenHandledEntity> dbMap = GenHandledEntity.Jaunty.CreateRowMapper(db);
+            Assert.Contains("Amount", Assert.Throws<InvalidOperationException>(() => dbMap(db)).Message);
+        }
+        finally
+        {
+            TypeHandlerRegistry.Remove<GenMoney>();
+        }
+    }
+
+    [Fact]
+    public void NullableProperty_DbNull_ReadsAsNull_WithoutTheHandler_OnEveryReadPath()
+    {
+        JauntyConfig.Reconfigure(jc => jc.RegisterTypeHandler<GenMoney>(
+            fromDb: v => v is DBNull ? new GenMoney(-1m) : new GenMoney(Convert.ToDecimal(v, System.Globalization.CultureInfo.InvariantCulture)),
+            toDb: m => m.Amount));
+
+        try
+        {
+            Assert.Null(GenNullableHandledEntity.ReadEntity(Reader(DBNull.Value)).Amount);
+            Assert.Null(GenNullableHandledEntity.ReadEntity(DbReader(DBNull.Value)).Amount);
+
+            PlainRecordReader plain = Reader(DBNull.Value);
+            Assert.Null(GenNullableHandledEntity.Jaunty.CreateRowMapper(plain)(plain).Amount);
+
+            DataTableReader db = DbReader(DBNull.Value);
+            Assert.Null(GenNullableHandledEntity.Jaunty.CreateRowMapper(db)(db).Amount);
+        }
+        finally
+        {
+            TypeHandlerRegistry.Remove<GenMoney>();
+        }
+    }
+
+    [Fact]
     public void NonNullableProperty_HandlerParsingToNull_StillGetsDefault()
     {
         WithBlankAsNullMoneyHandler(() =>

@@ -26,8 +26,9 @@ public sealed class LoggingConfiguration
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Commands that take longer than this threshold will be logged at <see cref="LogLevel.Warning"/>
-    /// regardless of the <see cref="MinimumLogLevel"/> setting.
+    /// Commands that take longer than this threshold are logged at <see cref="LogLevel.Warning"/> or at
+    /// <see cref="MinimumLogLevel"/>, whichever is higher; a <see cref="MinimumLogLevel"/> of
+    /// <see cref="LogLevel.None"/> still logs them at <see cref="LogLevel.Warning"/>.
     /// </para>
     /// <para>
     /// Default is 1 second. Set to <see cref="TimeSpan.Zero"/> to disable slow query logging.
@@ -190,7 +191,13 @@ public sealed class LoggingConfiguration
                 continue;
             }
 
-            if (char.IsUpper(c) && current.Length > 0)
+            // AUD-R41 F01: a digit run is its own word, so "Password1" and "Token2Value" yield
+            // [Password, 1] and [Token, 2, Value] and the seeded names still match them.
+            if (current.Length > 0 && char.IsDigit(c) != char.IsDigit(name[i - 1]))
+            {
+                Flush();
+            }
+            else if (char.IsUpper(c) && current.Length > 0)
             {
                 char previous = name[i - 1];
 
@@ -355,7 +362,12 @@ public sealed class LoggingConfiguration
             }
 
             _splitNames = split;
-            _exactNames = new HashSet<string>(_names, StringComparer.OrdinalIgnoreCase);
+            // AUD-R41 F03: the parameter name loses its provider prefix before the lookup, so the
+            // configured name must too, or "@Pin" never matches a parameter named "@Pin".
+            var exact = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string name in _names)
+                exact.Add(StripPrefix(name));
+            _exactNames = exact;
         }
 
         private bool Mutate(Func<bool> change)

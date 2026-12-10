@@ -47,6 +47,9 @@ internal static class HavingExpressionHelpers
             DateOnly d => $"'{d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}'",
             TimeOnly t => $"'{t.ToString("HH:mm:ss", CultureInfo.InvariantCulture)}'",
 #endif
+            // An enum is IFormattable too, but its default format is the member name, which lands in
+            // the SQL as a bare identifier. "D" is the underlying integer, which is what is stored.
+            Enum e => e.ToString("D"),
             // Numeric types (decimal/double/float/int/...) implement IFormattable - format with
             // the invariant culture so a comma-decimal culture (e.g. de-DE) doesn't corrupt the
             // generated SQL by rendering "1,5" instead of "1.5".

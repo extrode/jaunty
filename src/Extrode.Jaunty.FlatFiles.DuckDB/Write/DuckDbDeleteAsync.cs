@@ -25,9 +25,11 @@ public sealed partial class DuckDb
         ArgumentNullException.ThrowIfNull(predicate);
 
         IFileSource source = GetSourceOrThrow<T>();
-        await TablePromoter.EnsurePromotedToTableAsync(_connection, source, _dialect, cancellationToken, options.Transaction).ConfigureAwait(false);
-
         (string whereSql, List<global::DuckDB.NET.Data.DuckDBParameter> whereParams) = ExpressionTranslator.Translate<T>(predicate);
+
+        // AUD-R41 F15: promoted only once the predicate has translated, so a rejected Delete
+        // leaves the source a live view rather than a committed in-memory snapshot.
+        await TablePromoter.EnsurePromotedToTableAsync(_connection, source, _dialect, cancellationToken, options.Transaction).ConfigureAwait(false);
 
         var sql = $"DELETE FROM {_dialect.EscapeTableName(null, source.TableName)} WHERE {whereSql}";
         var result = await NonQueryExecutor.ExecuteAsync(_connection, sql, whereParams, options, cancellationToken).ConfigureAwait(false);

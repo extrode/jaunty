@@ -41,7 +41,7 @@ namespace Extrode.Jaunty.Attributes;
 /// // Update uses the Key property in the WHERE clause
 /// var product = new Product { Id = 1, Name = "Widget", Price = 19.99m };
 /// connection.Update(product);
-/// // Generates: UPDATE Products SET Name = @Name, Price = @Price WHERE Id = @Id
+/// // Generates: UPDATE Product SET Name = @Name, Price = @Price WHERE Id = @Id
 /// </code>
 /// </example>
 /// <seealso cref="TableAttribute"/>
