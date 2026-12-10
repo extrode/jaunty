@@ -177,6 +177,24 @@ public class DictionaryParameterCasingTests
         Assert.Contains("differing only in case", ex.Message, StringComparison.Ordinal);
     }
 
+    public class HiddenIdBase
+    {
+        public object? Id { get; set; } = "base";
+    }
+
+    public class HiddenIdDerived : HiddenIdBase
+    {
+        public new int Id { get; set; }
+    }
+
+    [Fact]
+    public void AHiddenBaseProperty_IsNotAnotherSpelling_TheDerivedOneBinds()
+    {
+        using SqliteConnection connection = Seed();
+
+        Assert.Equal("widget", Name(connection, new HiddenIdDerived { Id = 5 }));
+    }
+
     [Fact]
     public void AMissingKey_StillThrows()
     {

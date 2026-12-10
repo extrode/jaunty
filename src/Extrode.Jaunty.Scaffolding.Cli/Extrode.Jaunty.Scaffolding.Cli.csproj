@@ -65,7 +65,12 @@
     <PackageReference Include="System.CommandLine" />
 
     <!-- Database providers -->
-    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <!-- 7.1.1 on net10.0 too, not the central 8.0.0: 8.0.0 declares itself trimmable and its
+         SqlAuthenticationProviderRegistry.EnsureBootstrapped raises four IL2026 at ilc time that
+         single-warn does not collapse, so NativeAOT publish fails. 7.1.1 publishes with one
+         non-fatal IL2104. Revisit when a SqlClient 8.x fixes its own trim warnings. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" VersionOverride="7.1.1" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Condition="'$(TargetFramework)' != 'net10.0'" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" /><!-- pin: see Directory.Packages.props -->
     <PackageReference Include="Npgsql" />
     <PackageReference Include="MySqlConnector" />

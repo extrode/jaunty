@@ -99,10 +99,32 @@ internal static class ParameterCache
             if (p.GetGetMethod() is null)
                 continue;
 
+            // A `new` property of another type hides the base one, yet GetProperties returns both.
+            // The hidden one is not a second parameter: binding the pair failed as "differing only
+            // in case" (AUD-R41 F39). The most-derived declaration is the one the caller sees.
+            if (IsHiddenByADerivedProperty(p, props))
+                continue;
+
             result.Add(new ParameterMetadata(p.Name, CreateGetter(p), property: p));
         }
 
         return result.ToArray();
+    }
+
+    private static bool IsHiddenByADerivedProperty(PropertyInfo property, PropertyInfo[] all)
+    {
+        foreach (PropertyInfo other in all)
+        {
+            // AOT-SAFE: compares DeclaringType of properties already returned by GetProperties; nothing is created or invoked.
+            if (!ReferenceEquals(other, property)
+                && string.Equals(other.Name, property.Name, StringComparison.Ordinal)
+                && other.DeclaringType is { } derived
+                && property.DeclaringType is { } declaring
+                && derived.IsSubclassOf(declaring))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
