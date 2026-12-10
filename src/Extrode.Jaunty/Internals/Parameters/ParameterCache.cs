@@ -115,8 +115,14 @@ internal static class ParameterCache
     {
         foreach (PropertyInfo other in all)
         {
+            // A hider with no getter cannot supply the value, so it hides nothing: the readable
+            // base property stays the parameter, as it was before hidden pairs were filtered.
+            // AOT-SAFE: metadata read on a property already returned by GetProperties; nothing is created or invoked.
+            bool otherIsReadable = other.GetGetMethod() is not null;
+
             // AOT-SAFE: compares DeclaringType of properties already returned by GetProperties; nothing is created or invoked.
-            if (!ReferenceEquals(other, property)
+            if (otherIsReadable
+                && !ReferenceEquals(other, property)
                 && string.Equals(other.Name, property.Name, StringComparison.Ordinal)
                 && other.DeclaringType is { } derived
                 && property.DeclaringType is { } declaring

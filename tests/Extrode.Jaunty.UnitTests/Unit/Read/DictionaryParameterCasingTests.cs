@@ -195,6 +195,26 @@ public class DictionaryParameterCasingTests
         Assert.Equal("widget", Name(connection, new HiddenIdDerived { Id = 5 }));
     }
 
+    public class ReadableIdBase
+    {
+        public object? Id { get; set; } = 5;
+    }
+
+    public class WriteOnlyIdDerived : ReadableIdBase
+    {
+        private int _id;
+
+        public new int Id { set => _id = value; }
+    }
+
+    [Fact]
+    public void AWriteOnlyHider_LeavesTheReadableBasePropertyBound()
+    {
+        using SqliteConnection connection = Seed();
+
+        Assert.Equal("widget", Name(connection, new WriteOnlyIdDerived()));
+    }
+
     [Fact]
     public void AMissingKey_StillThrows()
     {
