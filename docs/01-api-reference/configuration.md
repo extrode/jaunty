@@ -190,7 +190,7 @@ public JauntyConfigBuilder RegisterTypeHandler<T>(TypeHandler<T> handler)
 ```csharp
 public class GuidAsStringHandler : TypeHandler<Guid>
 {
-    // A NULL column arrives as DBNull.Value, which falls through to Guid.Empty
+    // Anything that is not a string, DBNull.Value included, reads as Guid.Empty
     public override Guid Parse(object? dbValue) =>
         dbValue is string s ? Guid.Parse(s) : Guid.Empty;
 

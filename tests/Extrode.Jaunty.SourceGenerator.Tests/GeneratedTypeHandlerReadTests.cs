@@ -207,6 +207,30 @@ public sealed class GeneratedTypeHandlerReadTests
     }
 
     [Fact]
+    public void NullableProperty_DbNull_ReadsAsNull_WithoutTheHandler_OnEveryReadPath()
+    {
+        JauntyConfig.Reconfigure(jc => jc.RegisterTypeHandler<GenMoney>(
+            fromDb: v => v is DBNull ? new GenMoney(-1m) : new GenMoney(Convert.ToDecimal(v, System.Globalization.CultureInfo.InvariantCulture)),
+            toDb: m => m.Amount));
+
+        try
+        {
+            Assert.Null(GenNullableHandledEntity.ReadEntity(Reader(DBNull.Value)).Amount);
+            Assert.Null(GenNullableHandledEntity.ReadEntity(DbReader(DBNull.Value)).Amount);
+
+            PlainRecordReader plain = Reader(DBNull.Value);
+            Assert.Null(GenNullableHandledEntity.Jaunty.CreateRowMapper(plain)(plain).Amount);
+
+            DataTableReader db = DbReader(DBNull.Value);
+            Assert.Null(GenNullableHandledEntity.Jaunty.CreateRowMapper(db)(db).Amount);
+        }
+        finally
+        {
+            TypeHandlerRegistry.Remove<GenMoney>();
+        }
+    }
+
+    [Fact]
     public void NonNullableProperty_HandlerParsingToNull_StillGetsDefault()
     {
         WithBlankAsNullMoneyHandler(() =>

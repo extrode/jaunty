@@ -103,9 +103,15 @@ public class TypeHandlerReadPathReflectionTests : IDisposable
     }
 
     [Fact]
-    public void TypeHandlerDocExample_ReadsANullColumnAsGuidEmpty()
+    public void TypeHandlerDocExample_ParsesDbNullAsGuidEmpty() =>
+        Assert.Equal(Guid.Empty, new GuidAsStringHandler().Parse(DBNull.Value));
+
+    [Fact]
+    public void NullColumn_IntoANullableHandledProperty_ReadsAsNull_WithoutTheHandler()
     {
-        JauntyConfig.Reconfigure(jc => jc.RegisterTypeHandler(new GuidAsStringHandler()));
+        JauntyConfig.Reconfigure(jc => jc.RegisterTypeHandler<Guid>(
+            fromDb: v => v is DBNull ? Guid.NewGuid() : Guid.Parse((string)v!),
+            toDb: g => g.ToString()));
 
         var reader = new SingleRowReader(["Id", "Token"], [1, DBNull.Value]);
 
@@ -115,7 +121,7 @@ public class TypeHandlerReadPathReflectionTests : IDisposable
         foreach (PropertySetter<Widget> setter in setters)
             setter.Set(widget, reader);
 
-        Assert.Equal(Guid.Empty, widget.Token);
+        Assert.Null(widget.Token);
     }
 
     [Fact]
