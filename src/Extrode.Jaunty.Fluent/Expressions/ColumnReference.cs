@@ -23,8 +23,9 @@ namespace Extrode.Jaunty.Fluent.Expressions;
 /// <para>
 /// <c>string.Length</c> and the nullable <c>.Value</c> access are the nested shapes that do have a
 /// meaning. Callers unwrap them to the direct inner member before arriving here, so the guard
-/// never sees them: <c>.Value</c> through <see cref="UnwrapNullableValue"/> (the WHERE, JOIN and
-/// EXISTS predicate visitors and <c>PropertyExtractor</c>), <c>string.Length</c> in the WHERE visitor.
+/// never sees them: <c>.Value</c> through <see cref="UnwrapNullableValue"/> in the WHERE, JOIN and
+/// EXISTS predicate visitors and through its own check in <c>PropertyExtractor.GetMemberInfo</c>,
+/// <c>string.Length</c> in the WHERE visitor.
 /// </para>
 /// </remarks>
 internal static class ColumnReference
