@@ -29,6 +29,20 @@ internal sealed class NpgsqlCopyImportWriter : ICopyImportWriter, IAsyncDisposab
         return new NpgsqlCopyImportWriter(writer);
     }
 
+    /// <summary>
+    /// AUD-R42 F02: the asynchronous form of <see cref="Open"/>. Waiting for the server to accept the
+    /// COPY no longer blocks a thread, and <paramref name="cancellationToken"/> cancels that wait.
+    /// </summary>
+    public static async ValueTask<ICopyImportWriter?> OpenAsync(IDbConnection connection, string copyCommand, CancellationToken cancellationToken)
+    {
+        if (connection is not NpgsqlConnection npgsql)
+            return null;
+
+        // See Open for the cast.
+        var writer = (NpgsqlCopyTextWriter)await npgsql.BeginTextImportAsync(copyCommand, cancellationToken).ConfigureAwait(false);
+        return new NpgsqlCopyImportWriter(writer);
+    }
+
     public TextWriter Writer => _writer;
 
     public void Cancel() => _writer.Cancel();

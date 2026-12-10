@@ -112,7 +112,7 @@ public sealed partial class DuckDb : IFlatFile
     {
         ArgumentNullException.ThrowIfNull(source);
         EnsureTableNameNotTaken(source);
-        EnsureExtensionsLoaded(source);
+        EnsureExtensionsLoaded(source.FilePaths);
 
         // AUD-R35-026: seeded once, from the caller's own opt-in, and never written back to the
         // source - see PreloadRegistry.
@@ -127,11 +127,19 @@ public sealed partial class DuckDb : IFlatFile
         // TABLE deliberately reloads from the file every time.
         if (!PreloadRegistry.IsPreloaded(_connection, source) && ExistsAsTable(source.TableName))
         {
-            if (_options.ValidateSchema && source.EntityType != typeof(object))
-                ValidateSchema(source);
+            if (!IsReRegistration(source, out IFileSource? previous))
+            {
+                if (_options.ValidateSchema && source.EntityType != typeof(object))
+                    ValidateSchema(source);
 
-            _sources[source.EntityType] = source;
-            return;
+                _sources[source.EntityType] = source;
+                return;
+            }
+
+            using DuckDBCommand drop = _connection.CreateCommand();
+            drop.CommandText = DropTableSql(source);
+            drop.ExecuteNonQuery();
+            ForgetMutations(previous!, source);
         }
 
         string sql = GenerateRegistrationSql(source);
@@ -151,7 +159,7 @@ public sealed partial class DuckDb : IFlatFile
     {
         ArgumentNullException.ThrowIfNull(source);
         EnsureTableNameNotTaken(source);
-        await EnsureExtensionsLoadedAsync(source, cancellationToken).ConfigureAwait(false);
+        await EnsureExtensionsLoadedAsync(source.FilePaths, cancellationToken).ConfigureAwait(false);
 
         // Same seeding as RegisterSource; see the comment there.
         if (_options.PreloadIntoMemory || source.IsPreloaded)
@@ -160,11 +168,23 @@ public sealed partial class DuckDb : IFlatFile
         // Same promoted-table guard as RegisterSource; see the comment there.
         if (!PreloadRegistry.IsPreloaded(_connection, source) && await ExistsAsTableAsync(source.TableName, cancellationToken).ConfigureAwait(false))
         {
-            if (_options.ValidateSchema && source.EntityType != typeof(object))
-                await ValidateSchemaAsync(source, cancellationToken).ConfigureAwait(false);
+            if (!IsReRegistration(source, out IFileSource? previous))
+            {
+                if (_options.ValidateSchema && source.EntityType != typeof(object))
+                    await ValidateSchemaAsync(source, cancellationToken).ConfigureAwait(false);
 
-            _sources[source.EntityType] = source;
-            return;
+                _sources[source.EntityType] = source;
+                return;
+            }
+
+            DuckDBCommand drop = _connection.CreateCommand();
+            await using (drop.ConfigureAwait(false))
+            {
+                drop.CommandText = DropTableSql(source);
+                await drop.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            ForgetMutations(previous!, source);
         }
 
         string sql = await GenerateRegistrationSqlAsync(source, cancellationToken).ConfigureAwait(false);
@@ -196,15 +216,42 @@ public sealed partial class DuckDb : IFlatFile
     }
 
     /// <summary>
-    /// Installs and loads the DuckDB extension required to read <paramref name="source"/>'s
-    /// remote URI scheme (e.g. <c>httpfs</c> for S3/HTTP(S), <c>azure</c> for az/abfss), if any.
+    /// Whether <paramref name="source"/> replaces a registration this instance already holds for
+    /// the same entity under the same table name.
+    /// </summary>
+    /// <remarks>
+    /// AUD-R42 F06: the "already a table, leave it alone" branch exists for a file-backed catalog
+    /// reopened after an earlier instance's promotion persisted. On the instance that registered
+    /// the entity, a base table under that name is its own promotion (or preload) of the previous
+    /// file, so keeping it ignored the new file while <see cref="GetSource{T}"/> reported it.
+    /// Re-registration replaces, as <see cref="EnsureTableNameNotTaken"/> documents.
+    /// </remarks>
+    private bool IsReRegistration(IFileSource source, out IFileSource? previous) =>
+        _sources.TryGetValue(source.EntityType, out previous)
+        && string.Equals(previous.TableName, source.TableName, StringComparison.OrdinalIgnoreCase);
+
+    private string DropTableSql(IFileSource source) =>
+        $"DROP TABLE IF EXISTS {_dialect.EscapeTableName(null, source.TableName)}";
+
+    /// <summary>The replaced table's mutations went with it; the new view starts unmodified.</summary>
+    private void ForgetMutations(IFileSource previous, IFileSource source)
+    {
+        _modified.TryRemove(source.EntityType, out _);
+        TablePromoter.Forget(_connection, previous);
+        TablePromoter.Forget(_connection, source);
+    }
+
+    /// <summary>
+    /// Installs and loads the DuckDB extension required for each of <paramref name="paths"/>'
+    /// remote URI schemes (e.g. <c>httpfs</c> for S3/HTTP(S), <c>azure</c> for az/abfss), if any.
     /// DuckDB's implicit extension autoload is unreliable for the azure extension and can be
     /// disabled entirely in locked-down deployments, so this is done explicitly up front rather
-    /// than left to fail opaquely at query time.
+    /// than left to fail opaquely at query time. AUD-R42 F09: the write-back paths pass their
+    /// remote output path through here too.
     /// </summary>
-    private void EnsureExtensionsLoaded(IFileSource source)
+    private void EnsureExtensionsLoaded(IEnumerable<string> paths)
     {
-        foreach (string path in source.FilePaths)
+        foreach (string path in paths)
         {
             if (!FlatFile.IsRemoteUri(path, out string scheme))
                 continue;
@@ -232,9 +279,9 @@ public sealed partial class DuckDb : IFlatFile
     }
 
     /// <inheritdoc cref="EnsureExtensionsLoaded"/>
-    private async ValueTask EnsureExtensionsLoadedAsync(IFileSource source, CancellationToken cancellationToken)
+    private async ValueTask EnsureExtensionsLoadedAsync(IEnumerable<string> paths, CancellationToken cancellationToken)
     {
-        foreach (string path in source.FilePaths)
+        foreach (string path in paths)
         {
             if (!FlatFile.IsRemoteUri(path, out string scheme))
                 continue;

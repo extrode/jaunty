@@ -136,11 +136,11 @@ internal sealed class MySqlDialect : ISqlDialect, ISubstringToEndDialect, IFract
 
     public string GenerateCaseInsensitiveLike(string columnName, string parameterName, string escapeChar)
     {
-        // MySQL: Default LIKE is already case-insensitive
-        // Just use standard LIKE without any collation
-        // This uses the column's default collation (typically utf8mb4_general_ci)
+        // AUD-R42 F24: a bare LIKE compares under the column's own collation, so on a _bin or
+        // otherwise case-sensitive column it did not fold case at all. LOWER() on both sides is
+        // charset-independent and matches GenerateCaseInsensitiveEquals.
         // AUD-R35: see GenerateCaseSensitiveLike - the escape char must be string-literal escaped.
-        return $"{columnName} LIKE {parameterName} ESCAPE '{EscapeStringLiteral(escapeChar)}'";
+        return $"LOWER({columnName}) LIKE LOWER({parameterName}) ESCAPE '{EscapeStringLiteral(escapeChar)}'";
     }
 
     public string GenerateCaseInsensitiveEquals(string columnName, string parameterName)

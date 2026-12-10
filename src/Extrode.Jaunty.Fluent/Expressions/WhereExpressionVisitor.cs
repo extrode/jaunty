@@ -78,6 +78,29 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
     private string GetParameterName(string baseName)
         => ParameterNameAllocator.Next(_parameterCounts, _dialect.ParameterPrefix, baseName);
 
+    /// <summary>
+    /// A bool literal beside a comparison operator is a value, not a predicate.
+    /// <see cref="VisitConstant"/> renders it as <c>1 = 1</c> for predicate position, which here
+    /// gave <c>NULLIF(...) = 1 = 1</c>: a chained comparison SQL Server and PostgreSQL reject.
+    /// Bind it as a parameter, as a captured bool in the same position already is.
+    /// </summary>
+    private void VisitComparisonOperand(Expression node)
+    {
+        Expression operand = node;
+        while (operand is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } convert)
+            operand = convert.Operand;
+
+        if (operand is ConstantExpression { Value: bool value })
+        {
+            var paramName = GetParameterName("Value");
+            _sql.Append(paramName);
+            _parameters.Add((paramName, value));
+            return;
+        }
+
+        Visit(node);
+    }
+
     protected override Expression VisitBinary(BinaryExpression node)
     {
         _sql.Append('(');
@@ -141,9 +164,9 @@ internal sealed class WhereExpressionVisitor<T> : ExpressionVisitor where T : ne
             }
 
             // Both sides are values or neither is a column - fall back to evaluating
-            Visit(node.Left);
+            VisitComparisonOperand(node.Left);
             _sql.Append(GetOperator(node.NodeType));
-            Visit(node.Right);
+            VisitComparisonOperand(node.Right);
             _sql.Append(')');
             return node;
         }

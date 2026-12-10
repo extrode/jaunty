@@ -83,13 +83,13 @@ internal static class MultiEntityMapperCore
     /// </summary>
     /// <remarks>
     /// AUD-R35-022. This used to compare the reader's column name against
-    /// <c>Context.ColumnName</c> alone, but <c>BuildSetters</c> binds on three names, not one: the
-    /// metadata column name, the property-name fallback alias registered in the second pass of
-    /// <c>Snapshot</c>'s constructor (so <c>Id [Column("ProductID")]</c> binds a reader column
-    /// literally named <c>Id</c>), and the <c>ColumnNameResolver</c> index - though that last one
-    /// is a second route to a name <c>MetadataBuilder</c> has already resolved, so only the alias
-    /// diverges in practice. A setter first bound through that alias, whose ordinal an earlier
-    /// type had already claimed, was
+    /// <c>Context.ColumnName</c> alone, but <c>BuildSetters</c> binds through <c>ColumnToIndex</c>,
+    /// which holds two names per property, not one: the metadata column name (already resolved by
+    /// <c>MetadataBuilder</c>, including any <c>ColumnNameResolver</c>) and the property-name
+    /// fallback alias registered in the second pass of <c>Snapshot</c>'s constructor (so
+    /// <c>Id [Column("ProductID")]</c> binds a reader column literally named <c>Id</c>). There is
+    /// no separate resolver index. A setter first bound through that alias, whose ordinal an
+    /// earlier type had already claimed, was
     /// searched for under a name no column in the reader carries - so the rebind found nothing and
     /// the property was silently left unmapped, which is exactly the case the left-to-right
     /// claiming exists to handle. Asking the metadata the same question it asked when binding

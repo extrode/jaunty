@@ -582,12 +582,14 @@ public partial class JauntyGenerator
         {
             if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal))
                 return false;
-        }
 
-        foreach (ITypeSymbol argument in named.TypeArguments)
-        {
-            if (!IsNameableFrom(argument))
-                return false;
+            // AUD-R42 F21: a containing type's arguments are part of the name too; Repo<T>.Args
+            // names an unbound T outside Repo<T>.
+            foreach (ITypeSymbol argument in current.TypeArguments)
+            {
+                if (!IsNameableFrom(argument))
+                    return false;
+            }
         }
 
         return true;

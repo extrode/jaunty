@@ -117,12 +117,12 @@ internal sealed class SqlServerBulkCopyProvider : IBulkCopyProvider
         if (WriteToServerMethod == null)
             throw new InvalidOperationException("SqlBulkCopy.WriteToServer could not be resolved via reflection.");
 
-        ValidateTransaction(options.Transaction);
+        IDbTransaction? sqlTransaction = ValidateTransaction(options.Transaction);
 
         // Create SqlBulkCopy — constructor is always (SqlConnection, SqlBulkCopyOptions, SqlTransaction?)
         object? bulkCopyOptions = MapBulkCopyOptions(options);
         // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); late-bound SqlClient bulk-copy API, null and unused when SqlClient is absent.
-        object? bulkCopy = Activator.CreateInstance(SqlBulkCopyType, sqlConnection, bulkCopyOptions, options.Transaction) ?? throw new InvalidOperationException("Failed to create SqlBulkCopy instance.");
+        object? bulkCopy = Activator.CreateInstance(SqlBulkCopyType, sqlConnection, bulkCopyOptions, sqlTransaction) ?? throw new InvalidOperationException("Failed to create SqlBulkCopy instance.");
 
         try
         {
@@ -158,12 +158,12 @@ internal sealed class SqlServerBulkCopyProvider : IBulkCopyProvider
         if (WriteToServerAsyncMethod == null && WriteToServerMethod == null)
             throw new InvalidOperationException("SqlBulkCopy.WriteToServer/WriteToServerAsync could not be resolved via reflection.");
 
-        ValidateTransaction(options.Transaction);
+        IDbTransaction? sqlTransaction = ValidateTransaction(options.Transaction);
 
         // Create SqlBulkCopy — constructor is always (SqlConnection, SqlBulkCopyOptions, SqlTransaction?)
         object? bulkCopyOptions = MapBulkCopyOptions(options);
         // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); late-bound SqlClient bulk-copy API, null and unused when SqlClient is absent.
-        object? bulkCopy = Activator.CreateInstance(SqlBulkCopyType, sqlConnection, bulkCopyOptions, options.Transaction) ?? throw new InvalidOperationException("Failed to create SqlBulkCopy instance.");
+        object? bulkCopy = Activator.CreateInstance(SqlBulkCopyType, sqlConnection, bulkCopyOptions, sqlTransaction) ?? throw new InvalidOperationException("Failed to create SqlBulkCopy instance.");
 
         try
         {
@@ -193,18 +193,65 @@ internal sealed class SqlServerBulkCopyProvider : IBulkCopyProvider
     /// TargetInvocationException instead of naming the actual problem, unlike the
     /// connection-type mismatch a few lines above.
     /// </summary>
-    private static void ValidateTransaction(IDbTransaction? transaction)
+    /// <remarks>
+    /// AUD-R42 F03: returns the <c>SqlTransaction</c> to hand to SqlBulkCopy. On a decorated
+    /// connection (MiniProfiler and the like) <c>BulkInsert</c> always passes the decorator's
+    /// transaction, so the copy looks through it the way it looks through the connection.
+    /// </remarks>
+    private static IDbTransaction? ValidateTransaction(IDbTransaction? transaction)
     {
         if (transaction is null)
-            return;
+            return null;
 
         // If the SqlTransaction type itself can't be resolved, SqlBulkCopyType would have been
         // null too and the caller has already thrown - but stay silent rather than reject a
         // legitimate transaction on a type we simply couldn't look up.
-        if (SqlTransactionType != null && !SqlTransactionType.IsInstanceOfType(transaction))
-            throw new ArgumentException(
-                $"BulkCopyOptions.Transaction must be a SqlTransaction, but was {transaction.GetType().FullName}.",
-                nameof(transaction));
+        if (SqlTransactionType == null)
+            return transaction;
+
+        IDbTransaction current = transaction;
+        for (int depth = 0; depth < MaxTransactionDecoratorDepth; depth++)
+        {
+            if (SqlTransactionType.IsInstanceOfType(current))
+                return current;
+
+            if (FindInnerTransaction(current) is not { } inner || ReferenceEquals(inner, current))
+                break;
+
+            current = inner;
+        }
+
+        throw new ArgumentException(
+            $"BulkCopyOptions.Transaction must be a SqlTransaction, but was {transaction.GetType().FullName}.",
+            nameof(transaction));
+    }
+
+    private const int MaxTransactionDecoratorDepth = 8;
+
+    /// <summary>Property names transaction decorators conventionally expose their inner transaction under.</summary>
+    private static readonly string[] InnerTransactionPropertyNames =
+    [
+        "WrappedTransaction",   // MiniProfiler ProfiledDbTransaction
+        "InnerTransaction",
+        "UnderlyingTransaction",
+        "BaseTransaction",
+        "Inner",
+    ];
+
+    private static IDbTransaction? FindInnerTransaction(IDbTransaction transaction)
+    {
+        foreach (string name in InnerTransactionPropertyNames)
+        {
+            // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); best-effort probe on a caller-supplied transaction decorator, a missing property just ends the look-through.
+            PropertyInfo? property = transaction.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+            if (property is null || !property.CanRead || property.GetIndexParameters().Length > 0
+                || !typeof(IDbTransaction).IsAssignableFrom(property.PropertyType))
+                continue;
+
+            return property.GetValue(transaction) as IDbTransaction;
+        }
+
+        return null;
     }
 
     /// <summary>

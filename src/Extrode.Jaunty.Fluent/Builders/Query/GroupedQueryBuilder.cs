@@ -21,6 +21,7 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
     private readonly IDbConnection _connection;
     private readonly ISqlDialect _dialect;
     private readonly EntityMetadata _metadata;
+    private readonly string? _alias;
     private readonly List<WhereCondition> _whereConditions;
     private readonly ParameterCollection _parameters;
     private readonly string[] _groupByColumns;
@@ -28,11 +29,12 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
     private readonly List<string> _havingConditions = [];
 
     internal GroupedQueryBuilder(IDbConnection connection, ISqlDialect dialect, List<WhereCondition> whereConditions,
-        ParameterCollection parameters, Expression<Func<T, TKey>> keySelector)
+        ParameterCollection parameters, Expression<Func<T, TKey>> keySelector, string? alias = null)
     {
         _connection = connection;
         _dialect = dialect;
         _metadata = FluentMetadataCache.GetMetadata<T>();
+        _alias = alias;
         _whereConditions = whereConditions;
         _parameters = parameters;
         _groupByColumns = ExtractGroupByColumns(keySelector);
@@ -137,6 +139,14 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
         // FROM
         sb.Append(" FROM ");
         sb.Append(_dialect.EscapeTableName(_metadata.SchemaName, _metadata.TableName));
+
+        // A correlated EXISTS from From<T>(alias) qualifies outer columns with the alias, so the
+        // grouped FROM has to declare it as QueryBuilder.AppendAliasedTable does.
+        if (_alias is not null)
+        {
+            sb.Append(' ');
+            sb.Append(_alias);
+        }
 
         // WHERE
         if (_whereConditions.Count > 0)
@@ -511,15 +521,23 @@ internal sealed class GroupedQueryBuilder<T, TKey> : IGroupedQuery<T, TKey> wher
 
     private string BuildHavingAggregate(string aggregate, Expression selectorExpr)
     {
-        if (selectorExpr is UnaryExpression unary)
+        // Only Convert/Quote are transparent; Negate, Not, ArrayLength etc. change the value
+        // being aggregated and must reach the throw below rather than be dropped.
+        if (selectorExpr is UnaryExpression unary &&
+            (unary.NodeType == ExpressionType.Convert || unary.NodeType == ExpressionType.Quote))
+        {
             selectorExpr = unary.Operand;
+        }
 
         if (selectorExpr is LambdaExpression lambda)
         {
             Expression body = lambda.Body;
 
-            if (body is UnaryExpression unaryBody)
+            if (body is UnaryExpression unaryBody &&
+                (unaryBody.NodeType == ExpressionType.Convert || unaryBody.NodeType == ExpressionType.Quote))
+            {
                 body = unaryBody.Operand;
+            }
 
             if (body is MemberExpression memberExpr)
             {

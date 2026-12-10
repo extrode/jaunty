@@ -501,6 +501,32 @@ public class WhereExpressionVisitorTests
         Assert.Contains("NULLIF", sql);
     }
 
+    [Fact]
+    public void Visit_SqlNullIfComparedToBoolLiteral_BindsTheLiteralAsAValue()
+    {
+        Expression<Func<Product, bool>> expr = p => Sql.NullIf(p.Discontinued, false) == true;
+        var visitor = new WhereExpressionVisitor<Product>(_dialect);
+        var (sql, parameters) = visitor.Translate(expr);
+
+        Assert.DoesNotContain("1 = 1", sql);
+        Assert.EndsWith(" = @Value)", sql);
+        Assert.Contains(parameters, p => p.Name == "@Value" && Equals(p.Value, true));
+    }
+
+    [Fact]
+    public void Visit_CaseComparedToBoolLiteral_BindsTheLiteralAsAValue()
+    {
+        Expression<Func<Product, bool>> expr = p => Sql.Case<Product, bool>()
+            .When(x => x.Discontinued == true, true)
+            .Else(false) == false;
+        var visitor = new WhereExpressionVisitor<Product>(_dialect);
+        var (sql, parameters) = visitor.Translate(expr);
+
+        Assert.DoesNotContain("END = 1 = 0", sql);
+        Assert.DoesNotContain("END = 1 = 1", sql);
+        Assert.Contains(parameters, p => Equals(p.Value, false));
+    }
+
     #endregion
 
     #region Sql Functions - String Functions

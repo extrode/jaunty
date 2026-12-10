@@ -225,8 +225,14 @@ public static partial class Jaunty
             CommandObservation.Log(command.CommandText, entity);
 
             int affected = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+            // AUD-R42 F32: the statement has run, so the write is done. Committing with the caller's
+            // token let a cancellation that arrived after it throw OperationCanceledException, and the
+            // catch below then committed anyway - a finished write reported as cancelled, which invites
+            // a retry that inserts a second row for a database-generated key. Same rule as
+            // BulkUpdateAsync's post-commit step.
             if (ownTransaction is not null)
-                await UpsertOwnTransaction.CommitAsync(ownTransaction, cancellationToken).ConfigureAwait(false);
+                await UpsertOwnTransaction.CommitAsync(ownTransaction, CancellationToken.None).ConfigureAwait(false);
             return affected;
         }
         catch

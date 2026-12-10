@@ -168,14 +168,14 @@ public static class JauntyReflectionExtensions
 
     private static object ResolveTableMetadata(Type type) =>
         // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
-        GetOrBuild(TableMetadataCache, type, static t => MetadataBuildMethod.MakeGenericMethod(t).Invoke(null, null)!);
+        GetOrBuild(TableMetadataCache, type, static t => BulkCopy.ReflectedCall.Unwrapped(() => MetadataBuildMethod.MakeGenericMethod(t).Invoke(null, null)!));
 
     private static object ResolveMapper(Type type, MappingMode mode) =>
         GetOrBuild(MapperCache, (Type: type, Mode: mode), static key =>
         {
             var mapperFactory = (Func<MappingMode, Func<IDataReader, object>>)
                 // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
-                GetTypedMapperMethod.MakeGenericMethod(key.Type).Invoke(null, null)!;
+                BulkCopy.ReflectedCall.Unwrapped(() => GetTypedMapperMethod.MakeGenericMethod(key.Type).Invoke(null, null)!);
 
             Func<IDataReader, object> mapper = mapperFactory(key.Mode);
 
@@ -185,7 +185,7 @@ public static class JauntyReflectionExtensions
 
     private static object CreateTypedMapper(Type type, Func<IDataReader, object> mapper) =>
         // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
-        WrapMapperMethod.MakeGenericMethod(type).Invoke(null, new object[] { mapper })!;
+        BulkCopy.ReflectedCall.Unwrapped(() => WrapMapperMethod.MakeGenericMethod(type).Invoke(null, new object[] { mapper })!);
 
     private static Func<IDataReader, T> WrapMapper<T>(Func<IDataReader, object> mapper) where T : new()
     {
@@ -195,22 +195,22 @@ public static class JauntyReflectionExtensions
     private static Action<IDbCommand, object> ResolveInsertBinder(Type type) =>
         GetOrBuild(InsertBinderCache, type, static t =>
             // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
-            (Action<IDbCommand, object>)GetTypedInsertBinderMethod.MakeGenericMethod(t).Invoke(null, null)!);
+            (Action<IDbCommand, object>)BulkCopy.ReflectedCall.Unwrapped(() => GetTypedInsertBinderMethod.MakeGenericMethod(t).Invoke(null, null)!));
 
     private static Action<IDbCommand, object> ResolveUpdateBinder(Type type) =>
         GetOrBuild(UpdateBinderCache, type, static t =>
             // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
-            (Action<IDbCommand, object>)GetTypedUpdateBinderMethod.MakeGenericMethod(t).Invoke(null, null)!);
+            (Action<IDbCommand, object>)BulkCopy.ReflectedCall.Unwrapped(() => GetTypedUpdateBinderMethod.MakeGenericMethod(t).Invoke(null, null)!));
 
     private static Action<IDbCommand, object> ResolveDeleteBinder(Type type) =>
         GetOrBuild(DeleteBinderCache, type, static t =>
             // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
-            (Action<IDbCommand, object>)GetTypedDeleteBinderMethod.MakeGenericMethod(t).Invoke(null, null)!);
+            (Action<IDbCommand, object>)BulkCopy.ReflectedCall.Unwrapped(() => GetTypedDeleteBinderMethod.MakeGenericMethod(t).Invoke(null, null)!));
 
     private static object ResolveMultiMapper(Type t1, Type t2) =>
         GetOrBuild(MultiMapperCache, (t1, t2), static key =>
             // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
-            GetTypedMultiMapperMethod.MakeGenericMethod(key.Item1, key.Item2).Invoke(null, null)!);
+            BulkCopy.ReflectedCall.Unwrapped(() => GetTypedMultiMapperMethod.MakeGenericMethod(key.Item1, key.Item2).Invoke(null, null)!));
 
     // Guarded: the attribute's netstandard2.0 SDK polyfill is internal to its own file, so it is
     // not referenceable there - and the trim analyzer only runs for the net8.0 target anyway.
@@ -234,7 +234,9 @@ public static class JauntyReflectionExtensions
 
         // AOT-SAFE: Extensions.Reflection is never published NativeAOT (consumers opt out by referencing it); binds this assembly's own generic factory methods.
         MethodInfo generic = method.MakeGenericMethod(types);
-        return (Action<object, IDataRecord>[])generic.Invoke(null, new object[] { reader })!;
+        // AUD-R42 F05: rethrow what the factory threw (a resolver, a mapper build), not the
+        // TargetInvocationException around it; every Invoke in this file goes through ReflectedCall.
+        return (Action<object, IDataRecord>[])BulkCopy.ReflectedCall.Unwrapped(() => generic.Invoke(null, new object[] { reader })!);
     }
 
     private static Action<object, IDataRecord>[] BuildMultiMapperNDelegates3<T1, T2, T3>(IDataReader reader)

@@ -105,7 +105,7 @@ public class PagedWriteRuntimeGuardTests : IDisposable
             .Where(m => m.GetCustomAttributes(typeof(ObsoleteAttribute), false).Length > 0)
             .ToList();
 
-        Assert.Equal(11, hidden.Count);
+        Assert.Equal(12, hidden.Count);
 
         foreach (var method in hidden)
         {

@@ -51,6 +51,8 @@ public class JauntyConfigConfigureTests : IDisposable
 
     private static ICopyImportWriter? NoCopy(IDbConnection connection, string copyCommand) => null;
 
+    private static ValueTask<ICopyImportWriter?> NoCopyAsync(IDbConnection connection, string copyCommand, CancellationToken cancellationToken) => default;
+
     private static void Startup(JauntyConfigBuilder c)
     {
         c.TableNameResolver = Prefixed;
@@ -62,6 +64,7 @@ public class JauntyConfigConfigureTests : IDisposable
     public void Configure_AppliesEverySetting()
     {
         CopyImportFactory factory = (_, _) => null;
+        CopyImportFactoryAsync asyncFactory = (_, _, _) => default;
 
         JauntyConfig.Configure(c =>
         {
@@ -70,6 +73,7 @@ public class JauntyConfigConfigureTests : IDisposable
             c.ColumnNameResolver = Upper;
             c.DefaultEnumStorage = EnumStorage.String;
             c.CopyImportFactory = factory;
+            c.CopyImportFactoryAsync = asyncFactory;
             c.RegisterTypeHandler(SharedHandler);
         });
 
@@ -79,6 +83,7 @@ public class JauntyConfigConfigureTests : IDisposable
         Assert.Equal("AMOUNT", JauntyConfig.ColumnNameResolver!("Amount"));
         Assert.Equal(EnumStorage.String, JauntyConfig.DefaultEnumStorage);
         Assert.Same(factory, JauntyConfig.CopyImportFactory);
+        Assert.Same(asyncFactory, JauntyConfig.CopyImportFactoryAsync);
         Assert.True(TypeHandlerRegistry.TryGetHandler(typeof(Money), out ITypeHandler? handler));
         Assert.Equal(12.5m, handler!.ToDbValue(new Money { Amount = 12.5m }));
     }
@@ -127,7 +132,7 @@ public class JauntyConfigConfigureTests : IDisposable
 
     public static TheoryData<string> Differences() => new()
     {
-        "schema", "enum", "copy", "handler-type", "extra-handler", "column",
+        "schema", "enum", "copy", "copy-async", "handler-type", "extra-handler", "column",
     };
 
     [Theory]
@@ -144,6 +149,7 @@ public class JauntyConfigConfigureTests : IDisposable
                 case "schema": c.SchemaNameResolver = Schema; break;
                 case "enum": c.DefaultEnumStorage = EnumStorage.String; break;
                 case "copy": c.CopyImportFactory = NoCopy; break;
+                case "copy-async": c.CopyImportFactoryAsync = NoCopyAsync; break;
                 case "handler-type": c.RegisterTypeHandler(new OtherMoneyHandler()); break;
                 case "extra-handler": c.RegisterTypeHandler<Guid>(v => Guid.Empty, v => v); break;
                 case "column": c.ColumnNameResolver = null; break;
@@ -387,7 +393,7 @@ public class JauntyConfigConfigureTests : IDisposable
 
     public static TheoryData<string> FirstReads() => new()
     {
-        "table-resolver", "enum-storage", "has-handlers", "try-get-handler", "generation", "copy-factory",
+        "table-resolver", "enum-storage", "has-handlers", "try-get-handler", "generation", "copy-factory", "copy-factory-async",
     };
 
     [Theory]
@@ -402,6 +408,7 @@ public class JauntyConfigConfigureTests : IDisposable
             case "try-get-handler": TypeHandlerRegistry.TryGetHandler(typeof(Money), out _); break;
             case "generation": _ = ConfigurationGeneration.Current; break;
             case "copy-factory": _ = JauntyConfig.CopyImportFactory; break;
+            case "copy-factory-async": _ = JauntyConfig.CopyImportFactoryAsync; break;
         }
 
         var ex = Assert.Throws<InvalidOperationException>(() => JauntyConfig.Configure(Startup));

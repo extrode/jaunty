@@ -371,4 +371,19 @@ public class FluentExistsTests : IClassFixture<FluentDatabaseFixture>
             Assert.True(matchCount > 0);
         }
     }
+
+    [Fact]
+    public void WhereExists_WithAlias_GroupBy_DeclaresTheAlias()
+    {
+        IGroupedQuery<Category, string> query = _fixture.Connection.From<Category>("c")
+            .WhereExists<Product>((c, p) => c.CategoryId == p.CategoryId)
+            .GroupBy(c => c.CategoryName);
+
+        string sql = query.ToSql(g => new { Name = g.Key, Count = g.Count() });
+        var rows = query.Select(g => new { Name = g.Key, Count = g.Count() });
+
+        Assert.Contains("categories c WHERE", sql);
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r => Assert.Equal(1, r.Count));
+    }
 }

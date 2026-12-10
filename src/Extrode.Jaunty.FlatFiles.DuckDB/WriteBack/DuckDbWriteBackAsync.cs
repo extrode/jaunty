@@ -14,6 +14,7 @@ public sealed partial class DuckDb
 
         IFileSource source = GetSourceOrThrow<T>();
         var sql = BuildCopyToSql(source, outputPath);
+        await EnsureExtensionsLoadedAsync([outputPath], cancellationToken).ConfigureAwait(false);
 
         await NonQueryExecutor.ExecuteAsync(_connection, sql, [], cancellationToken).ConfigureAwait(false);
     }
@@ -78,6 +79,7 @@ public sealed partial class DuckDb
 
         IFileSource source = GetSourceOrThrow<T>();
         var sql = BuildCopyToSql(source, outputPath);
+        await EnsureExtensionsLoadedAsync([outputPath], cancellationToken).ConfigureAwait(false);
 
         await NonQueryExecutor.ExecuteAsync(_connection, sql, [], cancellationToken).ConfigureAwait(false);
     }

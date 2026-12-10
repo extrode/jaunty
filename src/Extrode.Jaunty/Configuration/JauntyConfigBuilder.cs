@@ -43,6 +43,7 @@ public sealed class JauntyConfigBuilder
         ReflectionMultiMapperResolverN = from.ReflectionMultiMapperResolverN;
         SpecialTypeMapperResolver = from.SpecialTypeMapperResolver;
         CopyImportFactory = from.CopyImportFactory;
+        CopyImportFactoryAsync = from.CopyImportFactoryAsync;
         DefaultEnumStorage = from.DefaultEnumStorage;
         _typeHandlers = new List<KeyValuePair<Type, ITypeHandler>>(from.TypeHandlers);
         AddedTypeHandlersFrom = _typeHandlers.Count;
@@ -140,6 +141,16 @@ public sealed class JauntyConfigBuilder
     public CopyImportFactory? CopyImportFactory { get; set; }
 
     /// <summary>
+    /// Asynchronous client-side bulk-copy provider, used by the asynchronous CSV import in
+    /// preference to <see cref="CopyImportFactory"/>.
+    /// </summary>
+    /// <remarks>
+    /// <c>UseNpgsqlCopy()</c> sets both. Leave this unset and the asynchronous import falls back to
+    /// <see cref="CopyImportFactory"/>, which opens the copy synchronously.
+    /// </remarks>
+    public CopyImportFactoryAsync? CopyImportFactoryAsync { get; set; }
+
+    /// <summary>
     /// How an enum without an <see cref="EnumStorageAttribute"/> is stored. Default:
     /// <see cref="EnumStorage.Numeric"/>.
     /// </summary>
@@ -159,6 +170,11 @@ public sealed class JauntyConfigBuilder
     /// A handler for <c>Nullable&lt;X&gt;</c> is keyed on <c>X</c>, since every read and write
     /// lookup asks for the underlying type. Registering one for <c>X</c> and one for <c>X?</c>
     /// keeps whichever came last.
+    /// <para>
+    /// A repeated <see cref="JauntyConfig.Configure"/> compares this handler by its two delegates,
+    /// each by method and target, so it counts as the same setting only when both are the same
+    /// method groups or non-capturing lambdas from the same source location.
+    /// </para>
     /// </remarks>
     public JauntyConfigBuilder RegisterTypeHandler<T>(Func<object?, T> fromDb, Func<T?, object?> toDb)
     {

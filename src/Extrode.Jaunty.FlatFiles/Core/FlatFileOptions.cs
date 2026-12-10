@@ -132,7 +132,8 @@ public sealed class FlatFileOptions
 
     /// <summary>
     /// Registers a CSV file source mapped to the specified entity type.
-    /// The table name is resolved from the entity's <c>[Table]</c> attribute, or the class name lowercased.
+    /// The table name is resolved from the entity's <c>[Table]</c> attribute, then <c>JauntyConfig.TableNameResolver</c>,
+    /// then the class name lowercased.
     /// </summary>
     public FlatFileOptions AddCsv<T>(string filePath, Action<CsvFileSource>? configure = null) where T : class, new()
     {
@@ -145,7 +146,8 @@ public sealed class FlatFileOptions
 
     /// <summary>
     /// Registers a TSV file source mapped to the specified entity type.
-    /// The table name is resolved from the entity's <c>[Table]</c> attribute, or the class name lowercased.
+    /// The table name is resolved from the entity's <c>[Table]</c> attribute, then <c>JauntyConfig.TableNameResolver</c>,
+    /// then the class name lowercased.
     /// </summary>
     public FlatFileOptions AddTsv<T>(string filePath, Action<TsvFileSource>? configure = null) where T : class, new()
     {
@@ -158,7 +160,8 @@ public sealed class FlatFileOptions
 
     /// <summary>
     /// Registers a Parquet file source mapped to the specified entity type.
-    /// The table name is resolved from the entity's <c>[Table]</c> attribute, or the class name lowercased.
+    /// The table name is resolved from the entity's <c>[Table]</c> attribute, then <c>JauntyConfig.TableNameResolver</c>,
+    /// then the class name lowercased.
     /// </summary>
     public FlatFileOptions AddParquet<T>(string filePath, Action<ParquetFileSource>? configure = null) where T : class, new()
     {
@@ -171,7 +174,8 @@ public sealed class FlatFileOptions
 
     /// <summary>
     /// Registers a JSON file source mapped to the specified entity type.
-    /// The table name is resolved from the entity's <c>[Table]</c> attribute, or the class name lowercased.
+    /// The table name is resolved from the entity's <c>[Table]</c> attribute, then <c>JauntyConfig.TableNameResolver</c>,
+    /// then the class name lowercased.
     /// </summary>
     public FlatFileOptions AddJson<T>(string filePath, Action<JsonFileSource>? configure = null) where T : class, new()
     {

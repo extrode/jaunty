@@ -605,7 +605,9 @@ internal sealed partial class JoinedQueryBuilder<TFrom, TJoin> : IJoinedQuery<TF
     internal static TEntity MapEntity<TEntity>(EntityMetadata metadata, IDataReader reader, int offset)
         where TEntity : new()
     {
-        var entity = new TEntity();
+        // Boxed once so a struct TEntity is written in place: the setters take object, and boxing
+        // a struct local per call would write every column to a throwaway copy.
+        object entity = new TEntity();
         IReadOnlyList<ColumnMetadata> columns = metadata.Columns;
 
         for (int i = 0; i < columns.Count; i++)
@@ -622,11 +624,11 @@ internal sealed partial class JoinedQueryBuilder<TFrom, TJoin> : IJoinedQuery<TF
             object convertedValue = GroupedJoinedResultMapper.ConvertColumnValue(value, targetType);
 
             if (col.Setter is { } setter)
-                setter(entity!, convertedValue);
+                setter(entity, convertedValue);
             else
                 col.Property!.SetValue(entity, convertedValue);
         }
 
-        return entity;
+        return (TEntity)entity;
     }
 }

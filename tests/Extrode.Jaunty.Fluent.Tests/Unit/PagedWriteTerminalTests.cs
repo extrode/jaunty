@@ -82,6 +82,8 @@ public class PagedWriteTerminalTests
     [InlineData("q.Take(5).Where(\"Id\", 1).Delete(CommandOptions.WithTimeout(1));", "Delete")]
     [InlineData("_ = q.Take(5).Where(r => r.Id > 0).DeleteAsync();", "DeleteAsync")]
     [InlineData("_ = q.Take(5).Where(r => r.Id > 0).DeleteAsync(CommandOptions.WithTimeout(1));", "DeleteAsync")]
+    [InlineData("_ = q.Take(5).Where(r => r.Id > 0).ToDeleteSql();", "ToDeleteSql")]
+    [InlineData("_ = q.Where(r => r.Id > 0).Skip(5).ToDeleteSql();", "ToDeleteSql")]
     public void PagingStaysStickyThroughTheWhereFamily(string body, string member)
         => AssertObsoleteError(body, member);
 
@@ -165,7 +167,7 @@ public class PagedWriteTerminalTests
             .. typeof(IPagedWhereClause<>).GetMethods().Where(m => m.GetCustomAttribute<ObsoleteAttribute>() is not null),
         ];
 
-        Assert.Equal(11, hidden.Length);
+        Assert.Equal(12, hidden.Length);
         Assert.All(hidden, m => Assert.True(m.GetCustomAttribute<ObsoleteAttribute>()!.IsError, m.Name));
     }
 }

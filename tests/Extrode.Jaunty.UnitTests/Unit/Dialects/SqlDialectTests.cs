@@ -749,9 +749,9 @@ public class SqlDialectTests
     }
 
     [Fact]
-    public void MySql_GenerateCaseInsensitiveLike_UsesLike()
+    public void MySql_GenerateCaseInsensitiveLike_FoldsBothSides()
     {
-        Assert.Equal("col LIKE @param ESCAPE '\\\\'", _mySql.GenerateCaseInsensitiveLike("col", "@param", "\\"));
+        Assert.Equal("LOWER(col) LIKE LOWER(@param) ESCAPE '\\\\'", _mySql.GenerateCaseInsensitiveLike("col", "@param", "\\"));
     }
 
     [Theory]

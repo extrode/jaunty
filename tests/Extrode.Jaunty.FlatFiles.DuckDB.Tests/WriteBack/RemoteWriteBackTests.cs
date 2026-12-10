@@ -1,3 +1,5 @@
+using System.Data;
+
 namespace Extrode.Jaunty.FlatFiles.DuckDB.Tests.WriteBack;
 
 public class RemoteWriteBackTests : IDisposable
@@ -57,6 +59,85 @@ public class RemoteWriteBackTests : IDisposable
         string sql = db.BuildCopyToSql(options.Sources[0], "s3://bucket/out.parquet");
 
         Assert.Contains("'s3://bucket/out.parquet'", sql, StringComparison.Ordinal);
+    }
+
+    private DuckDb OpenRows()
+    {
+        var options = new FlatFileOptions();
+        options.AddCsv<Row>(_csv);
+        return new DuckDb(options);
+    }
+
+    [Fact]
+    public void ExportAndSave_ToASchemeOutsideTheAllowlist_AreRejected()
+    {
+        using DuckDb db = OpenRows();
+
+        Assert.Equal("outputPath", Assert.Throws<ArgumentException>(() => db.Export<Row>("ftp://host/out.csv")).ParamName);
+        Assert.Equal("outputPath", Assert.Throws<ArgumentException>(() => db.Save<Row>("ftp://host/out.csv")).ParamName);
+    }
+
+    [Fact]
+    public async Task ExportAsyncAndSaveAsync_ToASchemeOutsideTheAllowlist_AreRejected()
+    {
+        using DuckDb db = OpenRows();
+
+        Assert.Equal("outputPath", (await Assert.ThrowsAsync<ArgumentException>(async () => await db.ExportAsync<Row>("ftp://host/out.csv"))).ParamName);
+        Assert.Equal("outputPath", (await Assert.ThrowsAsync<ArgumentException>(async () => await db.SaveAsync<Row>("ftp://host/out.csv"))).ParamName);
+    }
+
+    private DuckDb OpenRowsWithUnreachableExtensionRepository()
+    {
+        DuckDb db = OpenRows();
+        string extensions = Path.Combine(_dir, "extensions").Replace("\\", "/");
+        using IDbCommand cmd = db.Connection.CreateCommand();
+        cmd.CommandText =
+            $"SET extension_directory = '{extensions}'; " +
+            "SET custom_extension_repository = 'http://127.0.0.1:9'; " +
+            "SET autoinstall_known_extensions = false; " +
+            "SET autoload_known_extensions = false;";
+        cmd.ExecuteNonQuery();
+        return db;
+    }
+
+    [Fact]
+    public void Export_ToARemoteUrl_InstallsTheExtensionExplicitly()
+    {
+        using DuckDb db = OpenRowsWithUnreachableExtensionRepository();
+
+        Exception ex = Assert.ThrowsAny<Exception>(() => db.Export<Row>("s3://bucket/out.csv"));
+
+        Assert.Contains("127.0.0.1:9", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExportAsync_ToARemoteUrl_InstallsTheExtensionExplicitly()
+    {
+        using DuckDb db = OpenRowsWithUnreachableExtensionRepository();
+
+        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await db.ExportAsync<Row>("s3://bucket/out.csv"));
+
+        Assert.Contains("127.0.0.1:9", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_ToARemoteUrl_InstallsTheExtensionExplicitly()
+    {
+        using DuckDb db = OpenRowsWithUnreachableExtensionRepository();
+
+        Exception ex = Assert.ThrowsAny<Exception>(() => db.Save<Row>("s3://bucket/out.csv"));
+
+        Assert.Contains("127.0.0.1:9", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaveAsync_ToARemoteUrl_InstallsTheExtensionExplicitly()
+    {
+        using DuckDb db = OpenRowsWithUnreachableExtensionRepository();
+
+        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await db.SaveAsync<Row>("s3://bucket/out.csv"));
+
+        Assert.Contains("127.0.0.1:9", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

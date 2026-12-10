@@ -112,8 +112,9 @@ public static partial class Sql
     // ==========================================
 
     /// <summary>
-    /// Returns the length of a string.
-    /// Translates to LEN (SQL Server) or LENGTH (SQLite/PostgreSQL/MySQL).
+    /// Returns the length of a string in characters, counting trailing spaces.
+    /// Translates to LEN(REPLACE(x, ' ', '.')) (SQL Server, since plain LEN ignores trailing
+    /// spaces), CHAR_LENGTH (MySQL, since LENGTH counts bytes there) or LENGTH (SQLite/PostgreSQL).
     /// </summary>
     /// <param name="value">The string value to measure.</param>
     /// <returns>This method is a marker and should not be called directly.</returns>
@@ -122,7 +123,8 @@ public static partial class Sql
     /// db.From&lt;Product&gt;()
     ///   .Where(p => Sql.Length(p.ProductName) > 10)
     ///   .Select();
-    /// // SQL Server: WHERE LEN(product_name) > 10
+    /// // SQL Server: WHERE LEN(REPLACE(product_name, ' ', '.')) > 10
+    /// // MySQL: WHERE CHAR_LENGTH(product_name) > 10
     /// // SQLite/PostgreSQL: WHERE LENGTH(product_name) > 10
     /// </code>
     /// </example>

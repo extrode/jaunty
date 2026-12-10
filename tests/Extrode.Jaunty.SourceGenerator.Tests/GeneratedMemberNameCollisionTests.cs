@@ -73,6 +73,8 @@ public class GeneratedMemberNameCollisionTests
     [InlineData("    public class Jaunty { }", "declares a member named 'Jaunty'")]
     [InlineData("    public const string Jaunty = \"s\";", "declares a member named 'Jaunty'")]
     [InlineData("    public Order ReadEntity(System.Data.IDataReader reader) => this;", "declares a member named 'ReadEntity'")]
+    [InlineData("    public static Order ReadEntity(System.Data.IDataReader? reader) => new Order();", "declares a member named 'ReadEntity'")]
+    [InlineData("    public static void BindInsert(System.Data.IDbCommand? command, Order? entity) { }", "its own 'BindInsert'")]
     [InlineData("    public static void BindInsert(System.Data.IDbCommand command, Order entity) { }", "its own 'BindInsert'")]
     [InlineData("    public static void BindUpdate(System.Data.IDbCommand command, Order entity) { }", "its own 'BindUpdate'")]
     [InlineData("    public static void BindDelete(System.Data.IDbCommand command, Order entity) { }", "its own 'BindDelete'")]

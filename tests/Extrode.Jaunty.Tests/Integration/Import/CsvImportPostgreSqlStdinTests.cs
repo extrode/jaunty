@@ -28,6 +28,7 @@ public class CsvImportPostgreSqlStdinTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"jaunty_pg_stdin_{Guid.NewGuid():N}");
     private readonly CopyImportFactory? _previousFactory = JauntyConfig.CopyImportFactory;
+    private readonly CopyImportFactoryAsync? _previousAsyncFactory = JauntyConfig.CopyImportFactoryAsync;
 
     public CsvImportPostgreSqlStdinTests()
     {
@@ -38,7 +39,11 @@ public class CsvImportPostgreSqlStdinTests : IDisposable
 
     public void Dispose()
     {
-        JauntyConfig.Reconfigure(jc => jc.CopyImportFactory = _previousFactory);
+        JauntyConfig.Reconfigure(jc =>
+        {
+            jc.CopyImportFactory = _previousFactory;
+            jc.CopyImportFactoryAsync = _previousAsyncFactory;
+        });
         try { Directory.Delete(_dir, true); } catch { }
         GC.SuppressFinalize(this);
     }
@@ -222,6 +227,44 @@ public class CsvImportPostgreSqlStdinTests : IDisposable
 
         Assert.Equal(1, connection.LastWriter!.DisposeCalls);
         Assert.Equal(0, connection.LastWriter.DisposeAsyncCalls);
+    }
+
+    [Fact]
+    public async Task ImportCsvAsync_WithAnAsyncFactory_OpensTheCopyThroughItWithTheToken()
+    {
+        string path = WriteFile("async-open.csv", EmbeddedLf);
+        using var cts = new CancellationTokenSource();
+        using var connection = new NpgsqlConnection();
+        CancellationToken seen = default;
+        JauntyConfig.Reconfigure(jc => jc.CopyImportFactoryAsync = (c, copyCommand, token) =>
+        {
+            seen = token;
+            return new ValueTask<ICopyImportWriter?>(((NpgsqlConnection)c).OpenCopy(copyCommand));
+        });
+
+        await connection.ImportCsvAsync("notes", path, cancellationToken: cts.Token);
+
+        Assert.Equal(cts.Token, seen);
+        Assert.Equal(EmbeddedLf, connection.LastWriter!.Written);
+    }
+
+    [Fact]
+    public async Task ImportCsvAsync_CancelledWhileOpeningTheCopy_StopsWithoutOpeningIt()
+    {
+        string path = WriteFile("async-open-cancel.csv", EmbeddedLf);
+        using var cts = new CancellationTokenSource();
+        using var connection = new NpgsqlConnection();
+        JauntyConfig.Reconfigure(jc => jc.CopyImportFactoryAsync = async (c, copyCommand, token) =>
+        {
+            cts.Cancel();
+            await Task.Delay(Timeout.Infinite, token);
+            return ((NpgsqlConnection)c).OpenCopy(copyCommand);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await connection.ImportCsvAsync("notes", path, cancellationToken: cts.Token));
+
+        Assert.Null(connection.LastWriter);
     }
 
     private static CsvImportOptions StrictUtf8Options() => new()

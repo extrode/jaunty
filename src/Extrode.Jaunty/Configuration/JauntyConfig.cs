@@ -109,7 +109,9 @@ public static class JauntyConfig
     /// A second call with the same settings does nothing, so a test host that runs
     /// <c>Program.cs</c> again in the same process keeps working. Settings compare equal when every
     /// delegate refers to the same method on the same target - true of method groups and of lambdas
-    /// that capture nothing; type handlers compare by their type only, so two instances of one
+    /// that capture nothing. That includes the two delegates of a delegate-based type handler, so
+    /// a different lambda for the same type is a different setting. A handler registered as a
+    /// <see cref="TypeHandler{T}"/> instance compares by its type only, so two instances of one
     /// handler class with different constructor arguments count as the same. A lambda that captures a value is
     /// a new delegate each time, so make that call with <see cref="ConfigureOnce"/> instead.
     /// </para>
@@ -359,6 +361,9 @@ public static class JauntyConfig
 
     /// <inheritdoc cref="JauntyConfigBuilder.CopyImportFactory"/>
     public static CopyImportFactory? CopyImportFactory => Read().CopyImportFactory;
+
+    /// <inheritdoc cref="JauntyConfigBuilder.CopyImportFactoryAsync"/>
+    public static CopyImportFactoryAsync? CopyImportFactoryAsync => Read().CopyImportFactoryAsync;
 
     /// <inheritdoc cref="JauntyConfigBuilder.ReflectionMultiMapperResolver"/>
     public static Func<Type, Type, object>? ReflectionMultiMapperResolver => Read().ReflectionMultiMapperResolver;
