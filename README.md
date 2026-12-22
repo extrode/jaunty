@@ -288,8 +288,11 @@ keyword, already taken, or the same as a table in the query is declined, and an 
 dotnet add package Extrode.Jaunty
 ```
 
-Prerelease packages are published to GitHub Packages rather than to nuget.org, so that command
-resolves only once `https://nuget.pkg.github.com/extrode/index.json` is a configured source.
+Release candidates are published to nuget.org; add `--prerelease` to install one:
+
+```bash
+dotnet add package Extrode.Jaunty --prerelease
+```
 
 Targets `netstandard2.0`, `net8.0` and `net10.0`, and works with any ADO.NET provider.
 
